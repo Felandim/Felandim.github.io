@@ -6,6 +6,9 @@ on:
     types: [completed]
     branches: [main]
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/instagram-recover-2026-11-29.yml']
 
 concurrency:
   group: instagram-round-blocks
@@ -21,7 +24,7 @@ env:
 
 jobs:
   publish:
-    if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_sha == '6c4fdaee9969fc679e2055f4141db0c9293937c5')
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_sha == '6c4fdaee9969fc679e2055f4141db0c9293937c5')
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
