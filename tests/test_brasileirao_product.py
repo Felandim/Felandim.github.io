@@ -909,7 +909,11 @@ def test_upcoming_schedule_adds_local_relative_dates_progressively():
     assert 'label.className = "br-upcoming-relative"' in source
     assert classification.count('<time datetime="') >= classification.count("data-upcoming-fixture")
     # Future rounds have no page yet; only fixtures with an existing page are links.
-    from brasileirao_2026.build import upcoming_schedule_html
+    sys.path.insert(0, str(ROOT / "brasileirao_2026"))
+    try:
+        from build import upcoming_schedule_html
+    finally:
+        sys.path.pop(0)
 
     fixture = {"round": 37, "home": "Palmeiras", "away": "Flamengo",
                "date": "29/11/2026", "time": "16:00", "score": "-"}
@@ -919,8 +923,8 @@ def test_upcoming_schedule_adds_local_relative_dates_progressively():
     assert 'href="rodadas/rodada-37.html"' in linked
     assert 'class="br-upcoming-card"' in future
     assert 'href="rodadas/rodada-37.html"' not in future
-    assert '<time datetime="2026-11-29">' in linked
-    assert '<time datetime="2026-11-29">' in future
+    assert '<time datetime="2026-11-29T16:00:00-03:00">' in linked
+    assert '<time datetime="2026-11-29T16:00:00-03:00">' in future
 
 
 def test_mobile_navigation_is_accessible_and_progressively_enhanced():
