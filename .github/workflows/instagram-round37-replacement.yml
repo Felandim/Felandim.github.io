@@ -1,0 +1,57 @@
+name: Publish approved round 37 replacement carousel
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/instagram-round37-replacement.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: instagram-memes-blocks
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: github.repository == 'Felandim/Felandim.github.io'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: main
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97
+        with:
+          python-version: '3.11'
+      - run: pip install pillow
+      - name: Test regular publication safeguards
+        run: python -m unittest discover -s tests -p test_instagram_memes.py -v
+      - name: Publish explicitly authorized replacement
+        env:
+          INSTAGRAM_ACCESS_TOKEN: ${{ secrets.INSTAGRAM_ACCESS_TOKEN }}
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          PYTHONPATH=scripts python - <<'PY'
+          import os
+          import subprocess
+          import instagram_memes as p
+          block_id = '9de78ac845d47c5c3980'
+          primary_id = '145bb546fe4666a2f96f'
+          old_id = '40bd273dca6908434553'
+          blocks = p.read_json(p.ROOT / 'data/instagram_blocks_published.json')
+          parts = [blocks[old_id], blocks[primary_id]]
+          assert all(p.eligible(b) and p.round_key(b) == '2026:37' for b in parts)
+          keys = sorted(k for b in parts for k in b['match_keys'])
+          assert len(keys) == len(set(keys)) == 10
+          block = {**parts[1], 'match_keys': keys}
+          matches = p.read_json(p.ROOT / 'data/serie_a_2026.json')['matches']
+          path = p.ASSETS / block_id / 'publish.json'
+          manifest = p.validate_manifest(path, block_id, block, matches)
+          assert manifest['source_block_ids'] == [old_id, primary_id]
+          api = p.Instagram(os.environ.get('INSTAGRAM_ACCESS_TOKEN', ''))
+          recent = p.account_media(api)
+          assert all(any(str(m['id']) == str(b['media_id']) for m in recent) for b in parts)
+          # Only this exact replacement is authorized. Preserve the previous receipt.
+          # The existing publisher retains caption deduplication and durable checkpoints.
+          sha = subprocess.check_output(['git', 'rev-parse', 'HEAD'], text=True).strip()
+          p.publish_one(api, manifest, path, block, recent, sha)
+          PY

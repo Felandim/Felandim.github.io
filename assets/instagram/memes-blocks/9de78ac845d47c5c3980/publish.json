@@ -1,0 +1,81 @@
+{
+  "block_id": "9de78ac845d47c5c3980",
+  "summary_media_id": "18061805285812279",
+  "account_id": "17841429981371844",
+  "api_profile_id": "27834175349616492",
+  "username": "brasileiraoemrodadas",
+  "match_keys": [
+    "[37, \"Atlético-MG\", \"Vasco\"]",
+    "[37, \"Botafogo\", \"Bahia\"]",
+    "[37, \"Chapecoense\", \"Palmeiras\"]",
+    "[37, \"Corinthians\", \"Grêmio\"]",
+    "[37, \"Coritiba\", \"Flamengo\"]",
+    "[37, \"Fluminense\", \"Cruzeiro\"]",
+    "[37, \"Internacional\", \"Bragantino\"]",
+    "[37, \"Mirassol\", \"Athletico-PR\"]",
+    "[37, \"São Paulo\", \"Remo\"]",
+    "[37, \"Vitória\", \"Santos\"]"
+  ],
+  "reviewed": true,
+  "source_block_ids": [
+    "40bd273dca6908434553",
+    "145bb546fe4666a2f96f"
+  ],
+  "caption": "A 37ª rodada em três memes 😂\n\nChapecoense 3 x 0 Palmeiras; Corinthians 3 x 1 Grêmio; Internacional 1 x 0 Bragantino.\n\nNa penúltima rodada, o drama dos gaúchos continua. Qual meme representa melhor o seu time?\n\nMontagens humorísticas.\n#Brasileirão #BrasileiraoEmRodadas #MemesDeFutebol",
+  "images": [
+    {
+      "file": "rodada37-01.jpg",
+      "match_key": "[37, \"Chapecoense\", \"Palmeiras\"]",
+      "match": {
+        "away": "Palmeiras",
+        "date": "24/11/2026",
+        "home": "Chapecoense",
+        "round": 37,
+        "score": "3 x 0",
+        "stadium": "Arena Condá",
+        "time": "18:00",
+        "url": "https://ge.globo.com/sc/futebol/brasileirao-serie-a/jogo/24-11-2026/chapecoense-palmeiras.ghtml"
+      },
+      "source": {
+        "credit": "Arte fornecida pelo responsável pela página (Manus)."
+      },
+      "sha256": "5dc71358860c1e0d6ae5515a9bb0d217848188e651102ada62502e37d87607c5"
+    },
+    {
+      "file": "rodada37-02.jpg",
+      "match_key": "[37, \"Corinthians\", \"Grêmio\"]",
+      "match": {
+        "away": "Grêmio",
+        "date": "29/11/2026",
+        "home": "Corinthians",
+        "round": 37,
+        "score": "3 x 1",
+        "stadium": "Neo Química Arena",
+        "time": "18:30",
+        "url": "https://ge.globo.com/sp/futebol/brasileirao-serie-a/jogo/29-11-2026/corinthians-gremio.ghtml"
+      },
+      "source": {
+        "credit": "Arte fornecida pelo responsável pela página (Manus)."
+      },
+      "sha256": "2b5a149057ecfd230e8c2f24a95d0979806cfe30a32ffef19b77edc2c0f702c8"
+    },
+    {
+      "file": "rodada37-03.jpg",
+      "match_key": "[37, \"Internacional\", \"Bragantino\"]",
+      "match": {
+        "away": "Bragantino",
+        "date": "29/11/2026",
+        "home": "Internacional",
+        "round": 37,
+        "score": "1 x 0",
+        "stadium": "Beira-Rio",
+        "time": "18:30",
+        "url": "https://ge.globo.com/rs/futebol/brasileirao-serie-a/jogo/29-11-2026/internacional-bragantino.ghtml"
+      },
+      "source": {
+        "credit": "Arte fornecida pelo responsável pela página (Manus)."
+      },
+      "sha256": "215930607ec86b3d33bdc9d0b78bc76b28ea5b1bfbda3d7da6be209bb7c74bee"
+    }
+  ]
+}
