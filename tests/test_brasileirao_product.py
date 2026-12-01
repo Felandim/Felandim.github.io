@@ -908,7 +908,19 @@ def test_upcoming_schedule_adds_local_relative_dates_progressively():
     assert 'daysAway === 0 ? "Hoje" : daysAway === 1 ? "Amanhã"' in source
     assert 'label.className = "br-upcoming-relative"' in source
     assert classification.count('<time datetime="') >= classification.count("data-upcoming-fixture")
-    assert re.search(r'aria-label="Ver rodada \d+: .+ x .+, .+ às \d{1,2}h\d{2}"', classification)
+    # Future rounds have no page yet; only fixtures with an existing page are links.
+    from brasileirao_2026.build import upcoming_schedule_html
+
+    fixture = {"round": 37, "home": "Palmeiras", "away": "Flamengo",
+               "date": "29/11/2026", "time": "16:00", "score": "-"}
+    linked = upcoming_schedule_html([fixture], current_round=37)
+    future = upcoming_schedule_html([fixture], current_round=36)
+    assert re.search(r'aria-label="Ver rodada 37: Palmeiras x Flamengo, .+ às 16h00"', linked)
+    assert 'href="rodadas/rodada-37.html"' in linked
+    assert 'class="br-upcoming-card"' in future
+    assert 'href="rodadas/rodada-37.html"' not in future
+    assert '<time datetime="2026-11-29">' in linked
+    assert '<time datetime="2026-11-29">' in future
 
 
 def test_mobile_navigation_is_accessible_and_progressively_enhanced():
