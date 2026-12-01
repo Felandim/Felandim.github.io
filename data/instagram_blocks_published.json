@@ -106,5 +106,21 @@
     ],
     "media_id": "17924586612240133",
     "published_at": "2026-11-27T16:35:35.551426-03:00"
+  },
+  "145bb546fe4666a2f96f": {
+    "outcome": "published",
+    "match_keys": [
+      "[37, \"Atlético-MG\", \"Vasco\"]",
+      "[37, \"Botafogo\", \"Bahia\"]",
+      "[37, \"Corinthians\", \"Grêmio\"]",
+      "[37, \"Coritiba\", \"Flamengo\"]",
+      "[37, \"Fluminense\", \"Cruzeiro\"]",
+      "[37, \"Internacional\", \"Bragantino\"]",
+      "[37, \"Mirassol\", \"Athletico-PR\"]",
+      "[37, \"São Paulo\", \"Remo\"]",
+      "[37, \"Vitória\", \"Santos\"]"
+    ],
+    "media_id": "18061805285812279",
+    "published_at": "2026-11-30T23:07:32.121560-03:00"
   }
 }
