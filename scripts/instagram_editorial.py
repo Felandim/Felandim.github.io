@@ -960,6 +960,64 @@ def clinched_status_spotlight(insights: dict, total_rounds: int = 38) -> dict | 
     return None
 
 
+def final_day_survival_spotlight(
+    insights: dict,
+    matches: list[dict],
+    total_rounds: int = 38,
+) -> dict | None:
+    """Conta a troca no corte do Z4 apenas após a última rodada estar completa."""
+    snapshots = insights.get("snapshots", [])
+    if len(snapshots) < 2:
+        return None
+
+    previous_snapshot, current_snapshot = snapshots[-2], snapshots[-1]
+    current_round = int(current_snapshot.get("round") or 0)
+    match_rounds = {int(match.get("round") or 0) for match in matches}
+    if current_round != total_rounds or current_round not in match_rounds:
+        return None
+
+    previous_table = previous_snapshot.get("table", [])
+    current_table = current_snapshot.get("table", [])
+    if len(previous_table) != 20 or len(current_table) != 20:
+        return None
+    if any(int(row.get("played") or 0) < total_rounds for row in current_table):
+        return None
+
+    previous = {row["team"]: row for row in previous_table}
+    current = {row["team"]: row for row in current_table}
+    escaped = [
+        team for team in current
+        if int(previous.get(team, {}).get("position") or 0) >= 17
+        and int(current[team].get("position") or 99) <= 16
+    ]
+    dropped = [
+        team for team in current
+        if int(previous.get(team, {}).get("position") or 99) <= 16
+        and int(current[team].get("position") or 0) >= 17
+    ]
+    if not escaped or not dropped:
+        return None
+
+    survivor = min(escaped, key=lambda team: (int(current[team]["position"]), team))
+    relegated = min(dropped, key=lambda team: (int(current[team]["position"]), team))
+    survivor_row, relegated_row = current[survivor], current[relegated]
+    return {
+        "kind": "final_day_survival",
+        "label": "DRAMA ATÉ O FIM",
+        "text": f"{survivor} ficou na Série A • {relegated} caiu",
+        "caption": (
+            f"Drama até o fim: {survivor} saiu do Z4 e terminou em "
+            f"{survivor_row['position']}º, com {survivor_row['points']} pontos; "
+            f"{relegated} caiu para {relegated_row['position']}º, com "
+            f"{relegated_row['points']} pontos, e foi rebaixado."
+        ),
+        "survivor": survivor,
+        "relegated": relegated,
+        "survivor_position": int(survivor_row["position"]),
+        "relegated_position": int(relegated_row["position"]),
+    }
+
+
 def title_match_point_spotlight(
     insights: dict,
     matches: list[dict],
@@ -1054,6 +1112,9 @@ def title_race_spotlight(insights: dict, maximum_gap: int = 3, minimum_teams: in
 
 def editorial_spotlight(insights: dict, matches: list[dict], scorer_data: dict | None = None) -> dict:
     base = instagram_matchday.matchday_spotlight(insights, matches)
+    final_day_survival = final_day_survival_spotlight(insights, matches)
+    if final_day_survival:
+        return final_day_survival
     clinched = clinched_status_spotlight(insights)
     if clinched:
         return clinched

@@ -141,6 +141,12 @@ def engagement_question(spotlight: dict) -> str:
     if kind == "relegation_clinched":
         team = str(spotlight.get("team", "")).strip()
         return f"O que mais pesou na campanha do {team}?" if team else "O que mais pesou nessa campanha?"
+    if kind == "final_day_survival":
+        survivor = str(spotlight.get("survivor", "")).strip()
+        relegated = str(spotlight.get("relegated", "")).strip()
+        if survivor and relegated:
+            return f"O que decidiu a permanência do {survivor} sobre o {relegated}?"
+        return "O que decidiu a luta contra o rebaixamento?"
     if kind == "scoring_surge":
         return "Esse ritmo de gols se mantém até o fim da rodada?"
     if kind == "scoring_drought":
