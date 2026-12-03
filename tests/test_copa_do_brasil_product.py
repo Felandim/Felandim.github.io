@@ -24,7 +24,7 @@ class CopaDoBrasilProductTests(unittest.TestCase):
     def test_page_has_searchable_matches_and_metadata(self):
         self.assertIn('id="lib-phase-filter"', self.page)
         self.assertIn('id="lib-team-filter"', self.page)
-        self.assertIn('<link rel="canonical" href="https://felandim.github.io/copa-do-brasil/">', self.page)
+        self.assertIn('<link rel="canonical" href="https://brasileiraoemrodadas.com.br/copa-do-brasil/">', self.page)
         self.assertIn('type="application/ld+json"', self.page)
 
 

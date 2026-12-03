@@ -16,7 +16,7 @@ from urllib.request import Request, urlopen
 ROOT = Path(__file__).resolve().parents[1]
 DATA_FILE = ROOT / "data" / "libertadores_2026.json"
 OUTPUT = ROOT / "libertadores" / "index.html"
-SITE_URL = "https://felandim.github.io"
+SITE_URL = "https://brasileiraoemrodadas.com.br"
 TABLE_ID = "83ad0ca5-f84e-4906-9242-a40d6585ebca"
 API = f"https://api.globoesporte.globo.com/tabela/{TABLE_ID}/fase"
 SOURCE = "https://ge.globo.com/futebol/libertadores/"
