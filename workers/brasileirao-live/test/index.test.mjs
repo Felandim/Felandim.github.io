@@ -1,4 +1,4 @@
-import { handle, refresh, reserveBudget } from "../src/index.mjs";
+import { handle, refresh, reserveBudget, scheduled } from "../src/index.mjs";
 import {test} from "node:test";
 import assert from "node:assert/strict";
 
@@ -102,7 +102,7 @@ test("edge cache reuses normalized snapshot across origins and query strings", a
 test("provider refresh shares a scoped normalized snapshot; duplicates, no-window, disabled and failed attempts do not write", async () => {
   const date = "2026-12-03";
   const roundMap = { season: 2026, matches: [{ round: 38, home: "Atlético-MG", away: "Vasco" }] };
-  const snapshots = new Map([["brasileirao:rounds:v1", roundMap]]);
+  const snapshots = new Map([["brasileirao:rounds:v2", roundMap]]);
   let state, upstreamCalls = 0, writes = 0, fail = false;
   const env = {
     DEPLOYMENT_STAGE: "production", LIVE_MODE: "live", ENABLE_SPORTAPI_INGEST: "true",
@@ -143,7 +143,7 @@ test("provider refresh shares a scoped normalized snapshot; duplicates, no-windo
   assert.equal(results.status, 200);
   const data = await results.json();
   assert.equal(data.matches.length, 2);
-  assert.deepEqual(data.matches[0], { id: "5454", competition: "serie-a-br", round: 38,
+  assert.deepEqual(data.matches[0], { id: "2026-38-atletico-mg-vasco", competition: "serie-a-br", round: 38,
     home: "Atlético-MG", away: "Vasco", status: "halftime", minute: 45,
     kickoff_at: "2026-12-03T01:00:00Z", home_score: 0, away_score: 1 });
   assert.equal(data.matches[1].round, null);
@@ -168,4 +168,90 @@ test("atomic gate logic enforces quota and deduplicates UTC minute", () => {
   assert.equal(reserveBudget({ ...state, dayCount: 0, monthCount: 6300 }, NOW, { minute, calls: 1 }), null);
   const tomorrow = new Date("2026-12-04T00:01:00Z").valueOf();
   assert.equal(reserveBudget(result, tomorrow, { minute: Math.floor(tomorrow / 60_000), calls: 1 }).dayCount, 1);
+});
+
+test("multi-day coverage carries only known finals and trusted future fixtures, without polling closed dates", async () => {
+  const earlier = "2026-12-01", today = "2026-12-03";
+  const make = (round, home, away, kickoff_at, status, home_score = null, away_score = null) =>
+    ({ round, home, away, kickoff_at, status, home_score, away_score });
+  const baseline = {
+    season: 2026, generated_at: "2026-12-01T21:00:00Z", matches: [
+      make(38, "A", "B", earlier + "T20:00:00Z", "scheduled"),
+      make(38, "C", "D", today + "T00:00:00Z", "finished", 2, 0),
+      make(38, "E", "F", today + "T01:00:00Z", "scheduled"),
+      make(38, "G", "H", "2026-12-04T01:00:00Z", "scheduled"),
+      make(38, "I", "J", earlier + "T19:00:00Z", "scheduled"),
+      make(37, "X", "Y", "2026-12-04T01:00:00Z", "scheduled"),
+    ],
+  };
+  const archive = {};
+  const data = new Map([["brasileirao:rounds:v2", baseline]]);
+  const env = {
+    DEPLOYMENT_STAGE: "production", LIVE_MODE: "live", ENABLE_SPORTAPI_INGEST: "true",
+    LIVE_PROVIDER_ID: "sportapi-ai", SPORTAPI_API_KEY: "synthetic-secret",
+    SPORTAPI_LEAGUE_ID: "555", SPORTAPI_SEASON: "2026",
+    SPORTAPI_WINDOWS_JSON: JSON.stringify([
+      { start: earlier + "T21:30:00Z", end: earlier + "T23:00:00Z", dates: [earlier] },
+      { start: today + "T00:00:00Z", end: today + "T03:00:00Z", dates: [today] },
+    ]),
+    LIVE_SNAPSHOTS: {
+      get: async (key) => data.get(key),
+      put: async (key, body) => data.set(key, JSON.parse(body)),
+    },
+  };
+  const raw = (id, home_team, away_team, kickoff_utc, status, updated_at, home_score, away_score) =>
+    ({ id, league_id: 555, home_team, away_team, kickoff_utc, status, updated_at, home_score, away_score });
+  const requested = [];
+  const mock = {
+    reserve: ({ calls }) => { assert.equal(calls, 1); return true; },
+    archiveLoad: (season) => { assert.equal(season, 2026); return archive; },
+    archiveSave: (season, rows) => {
+      assert.equal(season, 2026);
+      rows.forEach((x) => { archive[x.item.id] = x; });
+    },
+    fetch: async (url) => {
+      const date = url.split("/").pop();
+      requested.push(date);
+      return Response.json({ success: true, date, data: date === earlier ? [
+        raw(1, "A", "B", earlier + "T20:00:00Z", "FT", earlier + "T21:45:00Z", 1, 0),
+        raw(2, "Other", "Unknown", earlier + "T20:00:00Z", "FT", earlier + "T21:45:00Z", 5, 1),
+      ] : [
+        raw(3, "C", "D", today + "T00:00:00Z", "FT", today + "T01:05:00Z", 1, 0),
+        raw(4, "E", "F", today + "T01:00:00Z", "LIVE", today + "T01:29:00Z", 2, 1),
+      ] });
+    },
+  };
+  const first = Date.parse(earlier + "T22:00:00Z");
+  assert.equal(await refresh({ scheduledTime: first }, env, { ...mock, now: () => first }), "written");
+  assert.deepEqual(Object.keys(archive), ["2026-38-a-b"]);
+  assert.equal(await refresh({ scheduledTime: NOW }, env, { ...mock, now: () => NOW }), "written");
+  const reply = await handle(request({ Origin: SITE }), env, null, deps);
+  const body = await reply.json();
+  const matches = Object.fromEntries(body.matches.map((m) => [m.home, m]));
+  assert.deepEqual(Object.keys(matches).sort(), ["A", "C", "E", "G"]);
+  assert.equal(matches.A.home_score, 1);
+  assert.equal(matches.C.home_score, 2, "official final wins over the live provider");
+  assert.equal(matches.E.status, "live");
+  assert.equal(matches.G.status, "scheduled");
+  assert.equal(matches.G.home_score, null);
+  assert.deepEqual(requested, [earlier, today], "no request for the closed date on the second day");
+});
+
+test("production cron dispatches to the internal durable object; public handle cannot dispatch", async () => {
+  let posts = 0;
+  const env = {
+    DEPLOYMENT_STAGE: "production", LIVE_MODE: "live", ENABLE_SPORTAPI_INGEST: "true", LIVE_PROVIDER_ID: "sportapi-ai",
+    LIVE_BUDGET: { idFromName: (id) => id, get: () => ({ fetch: async (u, r) => {
+      assert.equal(u, "https://quota.internal/refresh");
+      assert.equal(r.method, "POST");
+      assert.deepEqual(JSON.parse(r.body), { scheduledTime: NOW });
+      posts++;
+      return Response.json({ status: "outside-window" });
+    } }) },
+  };
+  await scheduled({ scheduledTime: NOW }, env);
+  await scheduled({ scheduledTime: NOW }, { ...env, ENABLE_SPORTAPI_INGEST: "false" });
+  assert.equal(posts, 1);
+  assert.equal((await handle(request({}, "POST", "https://quota.internal/refresh"), env, null, deps)).status, 404);
+  assert.equal(posts, 1);
 });

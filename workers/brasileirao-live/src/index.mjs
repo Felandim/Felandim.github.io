@@ -140,7 +140,7 @@ export async function handle(request, env = {}, ctx, deps = {}) {
 
 
 const SPORTAPI = "sportapi-ai";
-const ROUND_MAP = "brasileirao:rounds:v1";
+const ROUND_MAP = "brasileirao:rounds:v2";
 const MINUTE = 60_000;
 const LIMITS = { day: 900, month: 6300 };
 const PROVIDER_ORIGIN = "https://sportapi.ai";
@@ -151,7 +151,7 @@ const ALIASES = new Map([
 ]);
 
 export function activeDates(json, scheduled) {
-  if (typeof json !== "string" || json.length > 16_384) return [];
+  if (typeof json !== "string" || json.length > 4_900) return [];
   let windows;
   try { windows = JSON.parse(json); } catch { return []; }
   if (!Array.isArray(windows) || windows.length > 40) return [];
@@ -175,17 +175,30 @@ const teamKey = (s) => {
   return ALIASES.get(key) ?? key;
 };
 
-function roundPairs(schedule, season) {
+function roundPairs(schedule, season, now) {
   const list = schedule?.season === season && Array.isArray(schedule.matches) ? schedule.matches : [];
   const map = new Map();
+  const generated = time(schedule?.generated_at);
+  const mayUseSchedule = Number.isFinite(generated) && generated <= now && now - generated <= 7 * 24 * 60 * MINUTE;
   for (const match of list.slice(0, 400)) {
     const home = teamKey(match?.home);
     const away = teamKey(match?.away);
     if (!home || !away || home === away || !integer(match.round, 1, 38)) continue;
     const key = home + "/" + away;
     // Reject ambiguous mappings rather than picking one.
-    if (map.has(key) && map.get(key)?.round !== match.round) map.set(key, null);
-    else if (!map.has(key)) map.set(key, { round: match.round, home: match.home, away: match.away });
+    if (map.has(key)) { map.set(key, null); continue; }
+    const id = [season, match.round, home.replaceAll(" ", "-"), away.replaceAll(" ", "-")].join("-");
+    const kickoff = time(match.kickoff_at);
+    const finished = match.status === "finished" && kickoff <= now && integer(match.home_score, 0, 99) &&
+      integer(match.away_score, 0, 99);
+    const scheduled = match.status === "scheduled" && mayUseSchedule && kickoff > now;
+    const baseline = (finished || scheduled) && id.length <= 100 ? {
+      id, competition: COMPETITION, round: match.round, home: match.home, away: match.away,
+      kickoff_at: match.kickoff_at, status: finished ? "finished" : "scheduled",
+      home_score: finished ? match.home_score : null, away_score: finished ? match.away_score : null, minute: null,
+    } : null;
+    map.set(key, { id, round: match.round, home: match.home, away: match.away,
+      kickoff: Number.isFinite(kickoff) ? kickoff : null, baseline });
   }
   return map;
 }
@@ -199,7 +212,8 @@ const upstreamStatus = new Map([
 function clock(value) {
   if (integer(value, 0, 200)) return value;
   if (typeof value !== "string" || !/^\d{1,3}(?:\+\d{1,2})?['’]?$/.test(value)) return null;
-  const n = Number.parseInt(value, 10);
+  const [base, stoppage] = value.match(/\d+/g);
+  const n = Number(base) + Number(stoppage ?? 0);
   return integer(n, 0, 200) ? n : null;
 }
 
@@ -210,16 +224,56 @@ function fixtureRow(row, map) {
   let status = upstreamStatus.get(row.status);
   if (!status) return null;
   if (status === "live" && row.minute === "HT") status = "halftime";
-  const pairs = map.get(teamKey(home) + "/" + teamKey(away));
+  const canonical = map.get(teamKey(home) + "/" + teamKey(away));
+  const kickoff = time(row.kickoff_utc);
+  // Some older baseline rows have names but no official kickoff. Permit known round mapping
+  // for display, but require agreement on exact kickoff for archived cross-day coverage.
+  const pairs = canonical && (canonical.kickoff === null || canonical.kickoff === kickoff) ? canonical : null;
   const scored = ["live", "halftime", "finished"].includes(status);
   if (scored && (!integer(row.home_score, 0, 99) || !integer(row.away_score, 0, 99))) return null;
   return {
-    id: String(row.id), competition: COMPETITION, round: pairs?.round ?? null,
+    id: pairs?.id ?? String(row.id), competition: COMPETITION, round: pairs?.round ?? null,
     home: pairs?.home ?? home, away: pairs?.away ?? away, status,
     home_score: scored ? row.home_score : null, away_score: scored ? row.away_score : null,
     kickoff_at: Number.isFinite(time(row.kickoff_utc)) ? row.kickoff_utc : null,
     minute: status === "live" ? clock(row.minute) : status === "halftime" ? 45 : null,
   };
+}
+
+function completeCoverage(current, pairs, archive, observed) {
+  const canonicalById = new Map([...pairs.values()].filter(Boolean).map((entry) => [entry.id, entry]));
+  const byId = new Map(current.map((record) => [record.item.id, record.item]));
+  const active = new Set([...byId.values()].filter((m) => ["live", "halftime"].includes(m.status))
+    .map((m) => m.round).filter(Number.isInteger));
+  const archiveUpdates = [];
+  for (const { item, updated } of current) {
+    const known = canonicalById.get(item.id);
+    if (item.status === "finished" && known && known.kickoff !== null &&
+        time(item.kickoff_at) === known.kickoff && Number.isFinite(updated) &&
+        updated >= known.kickoff && updated <= observed) {
+      archiveUpdates.push({ item, updated });
+    }
+  }
+  if (!active.size) return { matches: [...byId.values()], archiveUpdates };
+
+  // Baseline official finals take precedence; today's provider row takes precedence over
+  // prior provider finals; scheduled baseline only fills future rows for current rounds.
+  for (const entry of canonicalById.values()) {
+    if (!active.has(entry.round)) continue;
+    if (entry.baseline?.status === "finished") {
+      byId.set(entry.id, entry.baseline);
+      continue;
+    }
+    if (byId.has(entry.id)) continue;
+    const saved = archive?.[entry.id];
+    if (saved?.item?.id === entry.id && saved.item.round === entry.round &&
+        saved.item.status === "finished" && saved.item.home === entry.home && saved.item.away === entry.away &&
+        entry.kickoff !== null && time(saved.item.kickoff_at) === entry.kickoff && saved.updated >= entry.kickoff &&
+        saved.updated <= observed && integer(saved.item.home_score, 0, 99) && integer(saved.item.away_score, 0, 99)) {
+      byId.set(entry.id, saved.item);
+    } else if (entry.baseline?.status === "scheduled") byId.set(entry.id, entry.baseline);
+  }
+  return { matches: [...byId.values()], archiveUpdates };
 }
 
 async function download(date, key, fetcher) {
@@ -253,7 +307,7 @@ export async function refresh({ scheduledTime }, env, deps = {}) {
   if (env.DEPLOYMENT_STAGE !== "production" || env.LIVE_MODE !== "live" ||
       env.ENABLE_SPORTAPI_INGEST !== "true" || env.LIVE_PROVIDER_ID !== SPORTAPI ||
       !env.SPORTAPI_API_KEY || !integer(league, 1, 1_000_000) || !integer(season, 2026, 2100) ||
-      !env.LIVE_SNAPSHOTS || !env.LIVE_BUDGET ||
+      !env.LIVE_SNAPSHOTS || (!deps.reserve && !env.LIVE_BUDGET) ||
       !integer(scheduledTime, now - 40_000, now + 3_000)) return "disabled";
   const dates = activeDates(env.SPORTAPI_WINDOWS_JSON, scheduledTime);
   if (!dates.length || !dates.every((d) => Number(d.slice(0, 4)) === season)) return "outside-window";
@@ -261,12 +315,15 @@ export async function refresh({ scheduledTime }, env, deps = {}) {
   // One Durable Object owns both quotas and the minute lease. Reserve before calling the
   // provider; failures still consume the reservation. A GET never reserves or calls upstream.
   try {
-    const gate = env.LIVE_BUDGET.get(env.LIVE_BUDGET.idFromName("sportapi-ai-single-account"));
-    const reserved = await gate.fetch("https://quota.internal/reserve", {
-      method: "POST",
-      body: JSON.stringify({ minute: Math.floor(scheduledTime / MINUTE), calls: dates.length }),
+    const input = { minute: Math.floor(scheduledTime / MINUTE), calls: dates.length };
+    const reserve = deps.reserve ?? (async (input) => {
+      const gate = env.LIVE_BUDGET.get(env.LIVE_BUDGET.idFromName("sportapi-ai-single-account"));
+      const reserved = await gate.fetch("https://quota.internal/reserve", {
+        method: "POST", body: JSON.stringify(input),
+      });
+      return reserved.status === 204;
     });
-    if (reserved.status !== 204) return "limited";
+    if (!await reserve(input)) return "limited";
 
     const fetcher = deps.fetch || fetch;
     const [mapPayload, ...results] = await Promise.all([
@@ -274,7 +331,7 @@ export async function refresh({ scheduledTime }, env, deps = {}) {
       ...dates.map((d) => download(d, env.SPORTAPI_API_KEY, fetcher)),
     ]);
     if (results.some((result) => !result)) return "upstream-unavailable";
-    const pairs = roundPairs(mapPayload, season);
+    const pairs = roundPairs(mapPayload, season, now);
     const rows = new Map();
     for (const result of results) for (const row of result) {
       if (row?.league_id !== league) continue;
@@ -286,16 +343,17 @@ export async function refresh({ scheduledTime }, env, deps = {}) {
         rows.set(item.id, { item, updated });
       }
     }
-    const matches = [...rows.values()].map((record) => record.item);
-    const status = matches.some((m) => m.status === "live" || m.status === "halftime") ? "live" : "idle";
     const observed = (deps.now || Date.now)();
     // Ignore a stuck invocation or stale-only live feed instead of extending "live" indefinitely.
     if (observed - now > 40_000 || [...rows.values()].some(({ item, updated }) =>
       ["live", "halftime"].includes(item.status) &&
       (!Number.isFinite(updated) || updated < observed - 6 * MINUTE || updated > observed + 15_000))) return "stale-upstream";
+    const { matches, archiveUpdates } = completeCoverage([...rows.values()], pairs, deps.archiveLoad?.(season), observed);
+    const status = matches.some((m) => m.status === "live" || m.status === "halftime") ? "live" : "idle";
     const data = normalize({ version: 1, source: { id: SPORTAPI, mode: "live" },
       updated_at: new Date(observed).toISOString(), status, matches }, "live", SPORTAPI, observed);
     if (!data) return "bad-snapshot";
+    if (archiveUpdates.length) deps.archiveSave?.(season, archiveUpdates);
     await env.LIVE_SNAPSHOTS.put(SNAPSHOT, JSON.stringify(data), { expirationTtl: 300 });
     return "written";
   } catch {
@@ -317,23 +375,65 @@ export function reserveBudget(state, now, input) {
 }
 
 export class LiveBudget {
-  constructor(ctx) {
+  constructor(ctx, env) {
     this.ctx = ctx;
-    ctx.storage.sql.exec("CREATE TABLE IF NOT EXISTS budget (id INTEGER PRIMARY KEY, state TEXT NOT NULL)");
+    this.env = env;
+    const sql = ctx.storage.sql;
+    sql.exec("CREATE TABLE IF NOT EXISTS budget (id INTEGER PRIMARY KEY, state TEXT NOT NULL)");
+    sql.exec("CREATE TABLE IF NOT EXISTS finals (season INTEGER NOT NULL, id TEXT NOT NULL, updated INTEGER NOT NULL, item TEXT NOT NULL, PRIMARY KEY (season,id))");
   }
-  async fetch(request) {
-    if (request.method !== "POST" || new URL(request.url).pathname !== "/reserve") return new Response(null, { status: 404 });
-    let input;
-    try { input = await request.json(); } catch { return new Response(null, { status: 400 }); }
-    const saved = this.ctx.storage.transactionSync(() => {
+  reserve(input) {
+    return this.ctx.storage.transactionSync(() => {
       const sql = this.ctx.storage.sql;
       const row = [...sql.exec("SELECT state FROM budget WHERE id=1")][0];
       const next = reserveBudget(row ? JSON.parse(row.state) : null, Date.now(), input);
       if (next) sql.exec("INSERT OR REPLACE INTO budget (id, state) VALUES (1, ?)", JSON.stringify(next));
       return !!next;
     });
-    return new Response(null, { status: saved ? 204 : 429 });
+  }
+  archiveLoad(season) {
+    const rows = this.ctx.storage.sql.exec("SELECT id, updated, item FROM finals WHERE season=? LIMIT 380", season);
+    return Object.fromEntries([...rows].map((r) => [r.id, { updated: r.updated, item: JSON.parse(r.item) }]));
+  }
+  archiveSave(season, updates) {
+    const query = "INSERT INTO finals (season,id,updated,item) VALUES (?,?,?,?) " +
+      "ON CONFLICT (season,id) DO UPDATE SET updated=excluded.updated,item=excluded.item WHERE excluded.updated > finals.updated";
+    this.ctx.storage.transactionSync(() => {
+      for (const { item, updated } of updates) {
+        this.ctx.storage.sql.exec(query, season, item.id, updated, JSON.stringify(item));
+      }
+    });
+  }
+  async fetch(request) {
+    if (request.method !== "POST") return new Response(null, { status: 404 });
+    const path = new URL(request.url).pathname;
+    let input;
+    try { input = await request.json(); } catch { return new Response(null, { status: 400 }); }
+    if (path === "/reserve") return new Response(null, { status: this.reserve(input) ? 204 : 429 });
+    if (path !== "/refresh") return new Response(null, { status: 404 });
+    const status = await refresh(input ?? {}, this.env, {
+      reserve: (item) => this.reserve(item),
+      archiveLoad: (season) => this.archiveLoad(season),
+      archiveSave: (season, updates) => this.archiveSave(season, updates),
+    });
+    return Response.json({ status });
   }
 }
 
-export default { fetch: handle, scheduled: refresh };
+export async function scheduled(controller, env) {
+  // Workers Free Cron invocations have 10 ms CPU. Keep this a tiny dispatcher and perform
+  // validation, transformation and serialization in the SQLite Durable Object instead.
+  if (env.DEPLOYMENT_STAGE !== "production" || env.LIVE_MODE !== "live" ||
+      env.ENABLE_SPORTAPI_INGEST !== "true" || env.LIVE_PROVIDER_ID !== SPORTAPI || !env.LIVE_BUDGET) return;
+  const gate = env.LIVE_BUDGET.get(env.LIVE_BUDGET.idFromName("sportapi-ai-single-account"));
+  const response = await gate.fetch("https://quota.internal/refresh", {
+    method: "POST", body: JSON.stringify({ scheduledTime: controller.scheduledTime }),
+  });
+  if (!response.ok) throw new Error("live ingestion dispatcher unavailable");
+  const { status } = await response.json();
+  if (!["written", "disabled", "outside-window", "limited"].includes(status)) {
+    throw new Error("live ingestion " + status);
+  }
+}
+
+export default { fetch: handle, scheduled };
