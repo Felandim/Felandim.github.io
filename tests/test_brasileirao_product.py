@@ -136,7 +136,7 @@ def test_standings_render_badges_initially_and_after_round_change():
     assert ".br-movement-key" in css
 
 
-def test_classification_shows_server_rendered_upcoming_schedule():
+def test_classification_shows_server_rendered_schedule_or_season_end_state():
     matches = load("serie_a_2026.json")["matches"]
     current_round = load("brasileirao_2026_insights.json")["current_round"]
     pending = [match for match in matches if not re.match(r"^\d+\s*x\s*\d+", match["score"])]
@@ -151,25 +151,34 @@ def test_classification_shows_server_rendered_upcoming_schedule():
     classification = (ROOT / "brasileirao" / "classificacao-rodada-a-rodada.html").read_text(encoding="utf-8")
     css = (ROOT / "style.css").read_text(encoding="utf-8")
 
-    assert pending
     assert 'aria-labelledby="upcoming-title"' in classification
-    assert '<h2 id="upcoming-title">Próximos jogos</h2>' in classification
     assert classification.count('class="br-upcoming-fixture"') == upcoming_count
     assert classification.count("data-upcoming-fixture") == upcoming_count
     assert classification.count("data-upcoming-focus-label") == upcoming_count
-    pending_teams = {match[side] for match in pending for side in ("home", "away")}
-    scheduled_teams = {match[side] for match in upcoming for side in ("home", "away")}
-    assert pending_teams <= scheduled_teams
-    extra_count = max(0, upcoming_count - 5)
-    if extra_count:
-        assert '<details class="br-upcoming-more">' in classification
-        assert f'<summary>Ver mais {extra_count} jogos</summary>' in classification
-        assert 'class="br-upcoming-list br-upcoming-list-more" start="6"' in classification
+    if pending:
+        assert '<h2 id="upcoming-title">Próximos jogos</h2>' in classification
+        pending_teams = {match[side] for match in pending for side in ("home", "away")}
+        scheduled_teams = {match[side] for match in upcoming for side in ("home", "away")}
+        assert pending_teams <= scheduled_teams
+        extra_count = max(0, upcoming_count - 5)
+        if extra_count:
+            assert '<details class="br-upcoming-more">' in classification
+            assert f'<summary>Ver mais {extra_count} jogos</summary>' in classification
+            assert 'class="br-upcoming-list br-upcoming-list-more" start="6"' in classification
+        assert 'href="#upcoming-title">Próximos jogos</a>' in classification
+    else:
+        assert not upcoming
+        assert 'class="br-upcoming br-season-complete"' in classification
+        assert 'data-season-complete' in classification
+        assert '<h2 id="upcoming-title">Brasileirão 2026 finalizado</h2>' in classification
+        assert 'Os 380 jogos já foram disputados.' in classification
+        assert 'href="rodadas/rodada-38.html">Rever rodada final</a>' in classification
+        assert 'href="rankings-recordes.html">Explorar rankings</a>' in classification
+        assert 'href="#upcoming-title">Temporada</a>' in classification
     assert 'class="br-classification-aside"' in classification
     assert 'data-multi-chart aria-live="polite"' in classification
     assert '<nav class="br-classification-jump" aria-label="Atalhos da classificação">' in classification
     assert 'href="#classification-table-anchor">Tabela</a>' in classification
-    assert 'href="#upcoming-title">Próximos jogos</a>' in classification
     assert 'href="#evolution-title">Evolução</a>' in classification
     assert 'id="classification-table-anchor" class="br-classification-anchor" aria-hidden="true"' in classification
     assert 'id="classification-table-title" class="br-visually-hidden"' in classification
@@ -190,6 +199,7 @@ def test_classification_shows_server_rendered_upcoming_schedule():
     assert ".br-classification-jump { display: none; }" in css
     assert ".br-visually-hidden" in css
     assert ".br-classification-jump a:focus-visible" in css
+    assert ".br-season-complete-actions a:focus-visible" in css
     assert "scroll-margin-top: 66px" in css
     assert "@media (max-width: 720px)" in css
 
@@ -219,21 +229,26 @@ def test_classification_schedule_is_beside_table_and_stacks_on_mobile_in_browser
             first_match = page.locator(".br-upcoming-fixture").first
             assert table and aside
             assert aside["x"] > table["x"]
-            assert first_match.is_visible()
-            first_link = first_match.locator("a")
-            if first_link.count():
-                assert first_link.get_attribute("href").startswith("rodadas/rodada-")
-            else:
-                assert first_match.locator(".br-upcoming-card").is_visible()
             fixtures = page.locator(".br-upcoming-fixture")
             fixture_count = fixtures.count()
-            assert fixture_count >= 10
-            assert page.locator(".br-upcoming-fixture:visible").count() == 5
-            more = page.locator(".br-upcoming-more summary")
-            more.focus()
-            page.keyboard.press("Enter")
-            assert page.locator(".br-upcoming-more").get_attribute("open") == ""
-            assert page.locator(".br-upcoming-fixture:visible").count() == fixture_count
+            if fixture_count:
+                assert first_match.is_visible()
+                first_link = first_match.locator("a")
+                if first_link.count():
+                    assert first_link.get_attribute("href").startswith("rodadas/rodada-")
+                else:
+                    assert first_match.locator(".br-upcoming-card").is_visible()
+                assert fixture_count >= 10
+                assert page.locator(".br-upcoming-fixture:visible").count() == 5
+                more = page.locator(".br-upcoming-more summary")
+                more.focus()
+                page.keyboard.press("Enter")
+                assert page.locator(".br-upcoming-more").get_attribute("open") == ""
+                assert page.locator(".br-upcoming-fixture:visible").count() == fixture_count
+            else:
+                assert page.locator("[data-season-complete]").is_visible()
+                assert page.get_by_role("link", name="Rever rodada final").get_attribute("href") == "rodadas/rodada-38.html"
+                assert page.get_by_role("link", name="Explorar rankings").get_attribute("href") == "rankings-recordes.html"
 
             page.set_viewport_size({"width": 390, "height": 844})
             # Capture both rectangles in the same frame: lazy badge images may
@@ -1021,14 +1036,18 @@ def test_round_selectors_restore_url_and_browser_history():
             assert "º lugar" in focus_status
             assert "•º" not in focus_status
             focused_fixture = page.locator(".br-upcoming-fixture.is-focused")
-            assert focused_fixture.count() == 1
-            assert focused_fixture.is_visible()
-            assert "Flamengo" in focused_fixture.text_content()
-            assert focused_fixture.locator("[data-upcoming-focus-label]").is_visible()
-            collapsed_schedule = focused_fixture.locator("xpath=ancestor::details[contains(@class, 'br-upcoming-more')]")
-            if collapsed_schedule.count():
-                assert collapsed_schedule.get_attribute("open") == ""
-            assert "Próximo jogo:" in page.locator("[data-team-focus-status]").text_content()
+            if page.locator("[data-season-complete]").count():
+                assert focused_fixture.count() == 0
+                assert "Temporada concluída." in page.locator("[data-team-focus-status]").text_content()
+            else:
+                assert focused_fixture.count() == 1
+                assert focused_fixture.is_visible()
+                assert "Flamengo" in focused_fixture.text_content()
+                assert focused_fixture.locator("[data-upcoming-focus-label]").is_visible()
+                collapsed_schedule = focused_fixture.locator("xpath=ancestor::details[contains(@class, 'br-upcoming-more')]")
+                if collapsed_schedule.count():
+                    assert collapsed_schedule.get_attribute("open") == ""
+                assert "Próximo jogo:" in page.locator("[data-team-focus-status]").text_content()
             assert page.evaluate("localStorage.getItem('brasileirao-team-focus')") == "flamengo"
 
             team_focus.select_option("chapecoense")

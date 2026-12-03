@@ -601,6 +601,13 @@ h3 { margin-bottom: 12px; font-size: 1.35rem; }
 .br-upcoming-focus-label { padding: 3px 5px; color: var(--br-ink); background: var(--br-hot); font-size: .56rem; letter-spacing: .02em; }
 .br-upcoming-focus-label[hidden] { display: none; }
 .br-upcoming-empty { margin: 0; color: #c6d0ca; font-size: .8rem; }
+.br-season-complete-copy { display: grid; gap: 18px; padding: 18px; background: #18231f; border: 1px solid #35413b; }
+.br-season-complete-copy p { margin: 0; color: #c6d0ca; font-size: .82rem; line-height: 1.55; }
+.br-season-complete-actions { display: flex; flex-wrap: wrap; gap: 9px; }
+.br-season-complete-actions a { min-height: 42px; display: inline-flex; align-items: center; padding: 9px 12px; color: var(--br-ink); background: var(--br-hot); font-size: .7rem; font-weight: 900; letter-spacing: .035em; text-decoration: none; text-transform: uppercase; }
+.br-season-complete-actions a:last-child { color: #f6f4ec; background: transparent; border: 1px solid #56635c; }
+.br-season-complete-actions a:hover { color: var(--br-ink); background: #f6f4ec; }
+.br-season-complete-actions a:focus-visible { outline: 3px solid var(--br-hot); outline-offset: 3px; }
 .br-upcoming-more { margin-top: 10px; border-top: 1px solid #455149; }
 .br-upcoming-more summary { min-height: 44px; display: flex; align-items: center; justify-content: space-between; padding: 10px 2px; color: var(--br-hot); cursor: pointer; font-size: .72rem; font-weight: 900; letter-spacing: .04em; list-style: none; text-transform: uppercase; }
 .br-upcoming-more summary::-webkit-details-marker { display: none; }

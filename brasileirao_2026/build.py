@@ -486,6 +486,11 @@ def upcoming_schedule_matches(matches: list[dict[str, Any]], minimum: int = 10) 
     return selected
 
 
+def season_is_complete(matches: list[dict[str, Any]]) -> bool:
+    """Distingue o fim do campeonato de uma agenda temporariamente indisponível."""
+    return bool(matches) and all(parse_score(match.get("score", "")) is not None for match in matches)
+
+
 def upcoming_schedule_html(
     matches: list[dict[str, Any]],
     current_round: int,
@@ -546,8 +551,10 @@ def upcoming_schedule_html(
 
 def upcoming_panel(matches: list[dict[str, Any]], current_round: int, round_prefix: str = "") -> str:
     limit = 10
-    schedule = upcoming_schedule_html(matches, current_round, limit=limit, round_prefix=round_prefix)
     total = len(upcoming_schedule_matches(matches, minimum=limit))
+    if season_is_complete(matches):
+        return f'''<section class="br-upcoming br-season-complete" aria-labelledby="upcoming-title" data-season-complete><div class="br-upcoming-heading"><div><p class="br-kicker">Temporada concluída</p><h2 id="upcoming-title">Brasileirão {SEASON} finalizado</h2></div><span>{current_round} rodadas</span></div><div class="br-season-complete-copy"><p>Os {len(matches)} jogos já foram disputados. Reveja a rodada decisiva ou explore os destaques da campanha.</p><div class="br-season-complete-actions"><a href="{round_prefix}rodadas/rodada-{current_round}.html">Rever rodada final</a><a href="{round_prefix}rankings-recordes.html">Explorar rankings</a></div></div></section>'''
+    schedule = upcoming_schedule_html(matches, current_round, limit=limit, round_prefix=round_prefix)
     return f'''<section class="br-upcoming" aria-labelledby="upcoming-title"><div class="br-upcoming-heading"><div><p class="br-kicker">Agenda atual</p><h2 id="upcoming-title">Próximos jogos</h2></div><span>{total} partidas</span></div>{schedule}</section>'''
 
 
@@ -555,7 +562,8 @@ def classification_content(insights: dict[str, Any], matches: list[dict[str, Any
     current = insights["snapshots"][-1]
     previous = insights["snapshots"][-2]["table"] if len(insights["snapshots"]) > 1 else []
     options = "".join(f'<option value="{n}"{(" selected" if n == insights["current_round"] else "")}>Rodada {n}</option>' for n in range(1, insights["current_round"] + 1))
-    return f'''<section class="br-page-hero"><div class="br-shell"><p class="br-kicker">Classificação histórica</p><h1>Onde cada time estava depois de cada rodada?</h1><p>Selecione uma rodada para reconstruir a tabela e compare as trajetórias.</p></div></section><section class="br-section"><div class="br-shell"><div class="br-control"><label for="round-select">Ver classificação após</label><select id="round-select" data-round-select>{options}</select></div><nav class="br-classification-jump" aria-label="Atalhos da classificação"><a href="#classification-table-anchor">Tabela</a><a href="#upcoming-title">Próximos jogos</a><a href="#evolution-title">Evolução</a></nav><div class="br-analysis-grid br-classification-grid"><div aria-labelledby="classification-table-title"><span id="classification-table-anchor" class="br-classification-anchor" aria-hidden="true"></span><h2 id="classification-table-title" class="br-visually-hidden">Tabela de classificação</h2><p class="br-movement-key"><strong>Movimento desde a rodada anterior:</strong> <span>↑ subiu</span><span>↓ caiu</span><span>• manteve</span></p>{table_html(current['table'], previous_rows=previous)}</div><aside class="br-classification-aside" aria-label="Agenda e evolução">{upcoming_panel(matches, insights["current_round"])}<div class="br-chart-panel"><p class="br-kicker">Evolução visual</p><h2 id="evolution-title">Corrida por posição</h2><div data-multi-chart aria-live="polite"></div><p class="br-note">Quanto mais alto, melhor. Critérios disponíveis: pontos, vitórias, saldo e gols marcados.</p></div></aside></div></div></section>'''
+    schedule_label = "Temporada" if season_is_complete(matches) else "Próximos jogos"
+    return f'''<section class="br-page-hero"><div class="br-shell"><p class="br-kicker">Classificação histórica</p><h1>Onde cada time estava depois de cada rodada?</h1><p>Selecione uma rodada para reconstruir a tabela e compare as trajetórias.</p></div></section><section class="br-section"><div class="br-shell"><div class="br-control"><label for="round-select">Ver classificação após</label><select id="round-select" data-round-select>{options}</select></div><nav class="br-classification-jump" aria-label="Atalhos da classificação"><a href="#classification-table-anchor">Tabela</a><a href="#upcoming-title">{schedule_label}</a><a href="#evolution-title">Evolução</a></nav><div class="br-analysis-grid br-classification-grid"><div aria-labelledby="classification-table-title"><span id="classification-table-anchor" class="br-classification-anchor" aria-hidden="true"></span><h2 id="classification-table-title" class="br-visually-hidden">Tabela de classificação</h2><p class="br-movement-key"><strong>Movimento desde a rodada anterior:</strong> <span>↑ subiu</span><span>↓ caiu</span><span>• manteve</span></p>{table_html(current['table'], previous_rows=previous)}</div><aside class="br-classification-aside" aria-label="Agenda e evolução">{upcoming_panel(matches, insights["current_round"])}<div class="br-chart-panel"><p class="br-kicker">Evolução visual</p><h2 id="evolution-title">Corrida por posição</h2><div data-multi-chart aria-live="polite"></div><p class="br-note">Quanto mais alto, melhor. Critérios disponíveis: pontos, vitórias, saldo e gols marcados.</p></div></aside></div></div></section>'''
 
 
 def scorers_content(insights: dict[str, Any]) -> str:

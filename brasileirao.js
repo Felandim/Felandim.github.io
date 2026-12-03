@@ -622,6 +622,7 @@
     const clear = focus.querySelector("[data-team-focus-clear]");
     const status = focus.querySelector("[data-team-focus-status]");
     const upcomingFixtures = [...document.querySelectorAll("[data-upcoming-fixture]")];
+    const seasonComplete = Boolean(document.querySelector("[data-season-complete]"));
     const validSlugs = new Set([...focusSelect.options].map(option => option.value).filter(Boolean));
     const requested = new URL(location.href).searchParams.get("time");
     let stored = "";
@@ -663,7 +664,7 @@
         profile.setAttribute("aria-label", `Ver perfil de ${team}`);
         const nextMatch = selectedFixture
           ? ` Próximo jogo: ${selectedFixture.dataset.upcomingLabel}, ${selectedFixture.dataset.upcomingDate} às ${selectedFixture.dataset.upcomingTime}.`
-          : "";
+          : seasonComplete ? " Temporada concluída." : "";
         status.textContent = `${team}: ${position}º lugar, ${points} pontos nesta rodada.${nextMatch}`;
         const collapsedSchedule = selectedFixture?.closest(".br-upcoming-more");
         if (collapsedSchedule) collapsedSchedule.open = true;
