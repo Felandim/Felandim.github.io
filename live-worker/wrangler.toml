@@ -1,0 +1,13 @@
+name = "brasileirao-live"
+main = "src/worker.js"
+compatibility_date = "2026-12-03"
+workers_dev = true
+
+# Secret (never commit):
+#   wrangler secret put API_FOOTBALL_KEY
+# Live URL: https://brasileirao-live.landimdb.workers.dev/
+
+[vars]
+LEAGUE_ID = "71"
+ALLOWED_ORIGINS = "https://brasileiraoemrodadas.com.br,https://www.brasileiraoemrodadas.com.br,https://felandim.github.io"
+CACHE_SECONDS = "180"
