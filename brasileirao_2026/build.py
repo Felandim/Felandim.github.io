@@ -24,6 +24,8 @@ INSIGHTS_FILE = ROOT / "data" / "brasileirao_2026_insights.json"
 OUTPUT = ROOT / "brasileirao"
 SITE_URL = "https://brasileiraoemrodadas.com.br"
 SEASON = 2026
+# Ative apenas após verificar um provedor licenciado com dados reais.
+LIVE_ENDPOINT = ""
 
 
 def esc(value: Any, quote: bool = False) -> str:
@@ -267,6 +269,8 @@ def head(
     extra_css: str = "",
 ) -> str:
     extra_style = f'<link rel="stylesheet" href="{asset_url(depth, extra_css)}">' if extra_css else ""
+    if LIVE_ENDPOINT and extra_css == "brasileirao-home.css":
+        extra_style += f'<link rel="stylesheet" href="{asset_url(depth, "brasileirao-live.css")}">'
     return f'''<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{esc(title)}</title><meta name="description" content="{esc(description, True)}"><meta name="theme-color" content="{esc(theme_color, True)}"><link rel="canonical" href="{canonical}"><meta property="og:type" content="website"><meta property="og:locale" content="pt_BR"><meta property="og:title" content="{esc(title, True)}"><meta property="og:description" content="{esc(description, True)}"><meta property="og:url" content="{canonical}"><meta property="og:image" content="{social_image}"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="{esc(social_image_alt, True)}"><meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="{esc(title, True)}"><meta name="twitter:description" content="{esc(description, True)}"><meta name="twitter:image" content="{social_image}"><meta name="twitter:image:alt" content="{esc(social_image_alt, True)}"><link rel="stylesheet" href="{asset_url(depth, 'style.css')}">{extra_style}</head>'''
 
 
@@ -422,6 +426,31 @@ def zone_preview(rows: list[dict[str, Any]], zone: str, label: str) -> str:
     return f'<details class="br-zone-preview {zone}" name="home-zones"><summary aria-label="{zone.upper()}: {label}. Abrir ou fechar detalhes"><strong>{zone.upper()}</strong><span class="br-zone-badges" aria-hidden="true">{badges}</span><span aria-hidden="true">⌄</span></summary><div class="br-zone-panel"><p>{label}</p><ol>{teams}</ol></div></details>'
 
 
+def live_panel(table: list[dict[str, Any]], matches: list[dict[str, Any]]) -> str:
+    if not LIVE_ENDPOINT:
+        return ""
+    fixtures = []
+    for match in matches:
+        try:
+            kickoff_date = datetime.strptime(match.get("date", ""), "%d/%m/%Y").date().isoformat()
+        except (TypeError, ValueError):
+            kickoff_date = None
+        fixtures.append({key: match[key] for key in ("round", "home", "away")} |
+                        {"date": kickoff_date, "score": parse_score(match.get("score", ""))})
+    baseline = json.dumps({"table": table, "fixtures": fixtures}, ensure_ascii=False, separators=(",", ":")).replace("<", "\\u003c")
+    return f'''<section data-live-endpoint="{esc(LIVE_ENDPOINT, True)}" class="br-live" aria-labelledby="br-live-title" hidden>
+<div class="br-live-heading"><h2 id="br-live-title">Placares ao vivo</h2><time data-live-updated></time></div>
+<ul data-live-scores aria-live="polite" aria-atomic="false"></ul>
+<details data-live-standings hidden><summary>Ver classificação provisória</summary>
+<p>Projeção com os placares dos jogos em andamento. A tabela oficial abaixo só muda com resultados consolidados.</p>
+<div class="br-table-wrap" role="region" aria-label="Classificação provisória" tabindex="0"><table class="br-table">
+<thead><tr><th scope="col">Pos.</th><th scope="col">Time</th><th scope="col">Pts</th><th scope="col">J</th><th scope="col">V</th><th scope="col">E</th><th scope="col">D</th><th scope="col">SG</th></tr></thead>
+<tbody></tbody></table></div></details>
+<p data-live-standings-unavailable hidden>Classificação provisória indisponível: o feed não trouxe todos os dados necessários.</p>
+<script type="application/json" data-live-baseline>{baseline}</script>
+</section><script type="module" src="{asset_url("", "brasileirao-live.mjs")}"></script>'''
+
+
 def home_content(insights: dict[str, Any], matches: list[dict[str, Any]]) -> str:
     current = insights["snapshots"][-1]["table"]
     latest = insights["rounds"][-1]
@@ -436,7 +465,7 @@ def home_content(insights: dict[str, Any], matches: list[dict[str, Any]]) -> str
     rankings = rankings_data(insights)
     return f'''<section class="br-home-standings" aria-labelledby="home-standings-title"><div class="br-shell">
 <div class="br-home-heading"><div><p class="br-kicker">Brasileirão Série A · {SEASON} · Rodada {insights['current_round']}</p><h1 id="home-standings-title">Classificação</h1></div><a href="brasileirao/classificacao-rodada-a-rodada.html">Ver rodada a rodada →</a></div>
-<div class="br-zone-previews" aria-label="Resumo do G4 e Z4">{zone_preview(current[:4], 'g4', 'Os quatro primeiros')}{zone_preview(current[-4:], 'z4', 'Zona de rebaixamento')}</div>
+{live_panel(current, matches)}<div class="br-zone-previews" aria-label="Resumo do G4 e Z4">{zone_preview(current[:4], 'g4', 'Os quatro primeiros')}{zone_preview(current[-4:], 'z4', 'Zona de rebaixamento')}</div>
 <div class="br-home-grid"><div class="br-home-table">{table_html(current, team_prefix='brasileirao/times/')}<p class="br-home-table-note"><span><i class="g4" aria-hidden="true"></i>G4 · 1º ao 4º</span><span><i class="z4" aria-hidden="true"></i>Z4 · 17º ao 20º</span></p></div>
 <aside class="br-home-highlights" aria-label="Agenda e destaques da temporada">{upcoming_panel(matches, insights["current_round"], "brasileirao/")}<article class="br-ranking-card br-home-leader"><span>Líder</span><strong class="br-leader-name">{team_badge(leader['team'], 'leader-card')}</strong><b>{leader['points']} pts</b><small>{leader['wins']} vitórias · saldo {leader['gd']:+d}</small></article><article class="br-ranking-card br-ranking-card-hot"><span>Artilharia</span><strong>{scorer_text}</strong><a href="brasileirao/artilharia-rodada-a-rodada.html">Abrir corrida →</a></article><a class="br-home-round-link" href="brasileirao/rodadas/rodada-{insights['current_round']}.html">Ver a rodada {insights['current_round']} →</a></aside></div></div></section>
 <section class="br-ticker"><div class="br-shell"><span>Rodada {insights['current_round']}</span><strong>{latest['goals']} gols</strong><strong>{team_badge(latest['leader'], 'ticker')} na liderança</strong><strong>{latest['matches']} jogos concluídos</strong></div></section>
