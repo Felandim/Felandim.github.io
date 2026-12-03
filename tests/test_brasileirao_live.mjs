@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { endpointURL, fresh, parseSnapshot, projectStandings, install } from "../brasileirao-live.mjs";
+import { endpointURL, fresh, parseSnapshot, projectStandings, install, feedState, stateText, baselineFromFixtureData } from "../brasileirao-live.mjs";
 
 const NOW = Date.parse("2026-12-02T22:40:00Z");
 const kickoff = "2026-12-02T22:30:00Z";
@@ -95,9 +95,39 @@ test("controller verifies actual renders using mocked DOM and fetch, refresh hid
   assert.equal(calls[0][1].credentials, "omit");
   assert.equal(panel.hidden,false);
   assert.equal(standings.nodes.tbody.children.length,20);
-  assert.match(panel.nodes["[data-live-scores]"].children[0].children[0].textContent,/Time 0 2 × 1 Time 1/);
+  assert.match(panel.nodes["[data-live-scores]"].children[0].children[2].textContent,/2 × 1/);
   value={...payload,status:"unavailable"};
   await control.refresh();
   assert.equal(panel.hidden,true);
   control.stop();
+});
+
+test("empty states distinguish active, fresh idle, stale and unavailable", () => {
+  const idle = { ...payload, status:"idle", matches:[] };
+  assert.equal(feedState(idle, NOW).kind, "idle");
+  assert.equal(feedState(idle, NOW).seasonEnded, false);
+  assert.equal(feedState({ ...idle, source:{ id:"official-calendar", mode:"live" }, reason:"season_ended" }, NOW).seasonEnded, true);
+  assert.equal(feedState({...idle, updated_at:"2026-12-02T19:00:00Z"}, NOW).kind, "stale");
+  assert.equal(feedState({...idle, status:"unavailable"}, NOW).kind, "unavailable");
+  assert.match(stateText("stale"), /desatualizados/);
+  assert.match(stateText("unavailable"), /Não foi possível/);
+  assert.match(stateText("idle", { seasonEnded:true }), /Temporada 2026 encerrada/);
+  assert.doesNotMatch(stateText("idle"), /encerrada/);
+});
+
+test("existing official results build a season baseline without applying scheduled games", () => {
+  const schedules = Array.from({ length: 380 }, (_, i) => {
+    const pair = i % 10;
+    const round = Math.floor(i / 10) + 1;
+    return { home:"Time " + (pair * 2), away:"Time " + (pair * 2 + 1), round,
+      date:"02/12/2026", score:i === 0 ? "2 x 1" : "" };
+  });
+  const baseline = baselineFromFixtureData({matches:schedules});
+  assert.equal(baseline.complete, false);
+  assert.equal(baseline.fixtures[0].date, "2026-12-02");
+  assert.equal(baseline.table[0].points, 3);
+  assert.equal(baseline.table[0].played, 1);
+  assert.equal(baseline.table[1].losses, 1);
+  assert.equal(baselineFromFixtureData({ matches:schedules.slice(1) }), null);
+  assert.equal(baselineFromFixtureData({ matches:[schedules[1],...schedules.slice(1)] }), null);
 });

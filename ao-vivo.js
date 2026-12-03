@@ -1,108 +1,59 @@
-(() => {
-  const WORKER_URL =
-    (typeof window !== "undefined" && window.BR_LIVE_URL) ||
-    "https://brasileirao-live.landimdb.workers.dev/";
-  const POLL_MS = 30_000;
+import { baselineFromFixtureData, install, stateText } from "./brasileirao-live.mjs?v=f1eebadb81a0";
 
-  const root = document.querySelector("[data-ao-vivo]");
-  if (!root) return;
-
-  const title = document.createElement("p");
-  title.className = "br-kicker";
-  title.textContent = "Ao vivo";
-
-  const heading = document.createElement("h2");
-  heading.textContent = "Placares em andamento";
-
-  const status = document.createElement("p");
-  status.className = "br-ao-vivo-status";
-  status.setAttribute("aria-live", "polite");
-
-  const list = document.createElement("ul");
-  list.className = "br-ao-vivo-list";
-
+// Public, normalized Worker. Keep blank to disable requests; never place credentials here.
+const WORKER_URL = "https://brasileirao-rodadas-sportapi.landimdb.workers.dev/api/brasileirao/live";
+const root = document.querySelector("[data-ao-vivo]");
+const status = document.getElementById("ao-vivo-empty");
+if (root && !WORKER_URL && status) status.textContent = stateText("disabled");
+if (root && WORKER_URL) {
   const wrap = document.createElement("div");
   wrap.className = "br-shell br-ao-vivo-panel";
+  wrap.dataset.liveEndpoint = WORKER_URL;
   wrap.hidden = true;
-  wrap.append(title, heading, status, list);
+  wrap.innerHTML = '<p class="br-kicker">Ao vivo</p><h2>Placares em andamento</h2>'
+    + '<time data-live-updated class="br-ao-vivo-status"></time>'
+    + '<ul data-live-scores class="br-ao-vivo-list" aria-live="polite" aria-atomic="false"></ul>'
+    + '<details class="br-ao-vivo-standings" data-live-standings hidden><summary>Ver classificação provisória</summary>'
+    + '<p>Projeção com os placares em andamento. A classificação oficial só muda com resultados consolidados.</p>'
+    + '<div class="br-table-wrap" role="region" aria-label="Classificação provisória" tabindex="0"><table class="br-table">'
+    + '<thead><tr><th scope="col">Pos.</th><th scope="col">Time</th><th scope="col">Pts</th><th scope="col">J</th>'
+    + '<th scope="col">V</th><th scope="col">E</th><th scope="col">D</th><th scope="col">SG</th></tr></thead><tbody></tbody>'
+    + '</table></div></details>'
+    + '<p data-live-standings-unavailable hidden>Classificação provisória indisponível: o feed não trouxe todos os dados necessários.</p>';
   root.append(wrap);
 
-  let timer = null;
-  let inFlight = false;
-
-  const isLive = (m) => m && (m.status === "live" || m.status === "halftime");
-
-  function render(matches, meta) {
-    const live = (matches || []).filter(isLive);
-    list.textContent = "";
-    if (meta && meta.status === "not_configured") {
-      wrap.hidden = true;
-      return;
-    }
-    if (!live.length) {
-      wrap.hidden = true;
-      status.textContent = "Sem jogos ao vivo agora.";
-      return;
-    }
-    wrap.hidden = false;
-    status.textContent = `${live.length} jogo${live.length > 1 ? "s" : ""} ao vivo · atualiza a cada 30s`;
-    for (const m of live) {
-      const li = document.createElement("li");
-      const badge = document.createElement("span");
-      badge.className = "br-ao-vivo-badge";
-      badge.textContent =
-        m.status === "halftime"
-          ? "INTERVALO"
-          : m.minute != null
-            ? `${m.minute}'`
-            : "Ao vivo";
-
-      const home = document.createElement("strong");
-      home.textContent = m.home || "—";
-      const score = document.createElement("b");
-      score.textContent = `${m.homeScore ?? "–"} × ${m.awayScore ?? "–"}`;
-      const away = document.createElement("strong");
-      away.textContent = m.away || "—";
-
-      li.append(badge, home, score, away);
-      list.append(li);
-    }
+  let pendingBase;
+  let seasonEnded = false;
+  let latest = "loading";
+  const homeSection = root.closest("[data-live-home]");
+  function showStatus() {
+    if (status) status.textContent = stateText(latest, { seasonEnded });
+    if (homeSection) homeSection.hidden = latest !== "live";
   }
 
-  async function tick() {
-    if (document.hidden || inFlight) return;
-    inFlight = true;
-    try {
-      const res = await fetch(WORKER_URL, {
-        headers: { Accept: "application/json" },
-        cache: "no-store",
-      });
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const data = await res.json();
-      render(data.matches || [], data);
-    } catch (err) {
-      if (!list.children.length) wrap.hidden = true;
-      console.warn("[ao-vivo]", err);
-    } finally {
-      inFlight = false;
+  // Read an existing first-party file; no provider credentials or paid API calls.
+  async function resolveBaseline() {
+    if (!pendingBase) {
+      pendingBase = fetch(new URL("./data/serie_a_2026.json", import.meta.url), {
+        credentials: "omit", referrerPolicy: "no-referrer", signal: AbortSignal.timeout(6_000),
+      }).then(async (response) => response.ok ? baselineFromFixtureData(await response.json()) : null)
+        .catch(() => null)
+        .then((result) => {
+          if (!result) pendingBase = null;
+          showStatus();
+          return result;
+        });
     }
+    return pendingBase;
   }
 
-  function start() {
-    tick();
-    if (timer) clearInterval(timer);
-    timer = setInterval(tick, POLL_MS);
+  const controller = install(wrap, { resolveBaseline, onState(state, details) {
+    latest = state;
+    seasonEnded = details.seasonEnded;
+    showStatus();
+  } });
+  if (!controller) {
+    latest = "unavailable";
+    showStatus();
   }
-
-  function stop() {
-    if (timer) clearInterval(timer);
-    timer = null;
-  }
-
-  document.addEventListener("visibilitychange", () => {
-    if (document.hidden) stop();
-    else start();
-  });
-
-  start();
-})();
+}

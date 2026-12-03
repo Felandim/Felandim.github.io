@@ -138,6 +138,64 @@ export function projectStandings(base, snapshot) {
     .map((row, index) => ({ ...row, position: index + 1 }));
 }
 
+
+export function baselineFromFixtureData(input) {
+  if (!Array.isArray(input?.matches) || input.matches.length !== 380) return null;
+  const fixtures = [];
+  const rows = new Map();
+  const seen = new Set();
+  for (const m of input.matches) {
+    if (!name(m.home) || !name(m.away) || teamKey(m.home) === teamKey(m.away) ||
+        !Number.isInteger(m.round) || m.round < 1 || m.round > 38) return null;
+    const k = key(m.round, m.home, m.away);
+    if (seen.has(k)) return null;
+    seen.add(k);
+    const result = typeof m.score === "string" ? /^\s*(\d+)\s*x\s*(\d+)/.exec(m.score) : null;
+    const score = result ? [Number(result[1]), Number(result[2])] : null;
+    if (score && !scoring(...score)) return null;
+    const parts = typeof m.date === "string" ? /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(m.date) : null;
+    const date = parts && parts[3] + "-" + parts[2] + "-" + parts[1];
+    fixtures.push({ round: m.round, home: m.home, away: m.away, score, date });
+    for (const team of [m.home, m.away]) {
+      if (rows.has(teamKey(team)) && rows.get(teamKey(team)).team !== team) return null;
+      if (!rows.has(teamKey(team))) rows.set(teamKey(team), { team, played:0, points:0, wins:0, draws:0, losses:0, gf:0, ga:0 });
+    }
+    if (score) {
+      for (const [team, gf, ga] of [[m.home, score[0], score[1]], [m.away, score[1], score[0]]]) {
+        const row = rows.get(teamKey(team));
+        row.played++;
+        row.gf += gf;
+        row.ga += ga;
+        if (gf > ga) { row.points += 3; row.wins++; }
+        else if (gf === ga) { row.points++; row.draws++; }
+        else row.losses++;
+      }
+    }
+  }
+  if (rows.size !== 20) return null;
+  return { table: [...rows.values()], fixtures, complete: fixtures.every((f) => f.score) };
+}
+
+export function feedState(body, now = Date.now()) {
+  if (body?.version !== 1 || body.source?.mode !== "live" || !["live", "idle"].includes(body.status))
+    return { kind: "unavailable", snapshot: null };
+  const updated = time(body.updated_at);
+  if (Number.isFinite(updated) && updated < now - MAX_AGE) return { kind: "stale", snapshot: null };
+  const snapshot = parseSnapshot(body, now);
+  return snapshot ? { kind: snapshot.active.length ? "live" : "idle", snapshot,
+    seasonEnded: !snapshot.active.length && body.source.id === "official-calendar" && body.reason === "season_ended" }
+    : { kind: "unavailable", snapshot: null };
+}
+
+export function stateText(kind, { seasonEnded = false } = {}) {
+  if (kind === "loading") return "Consultando placares…";
+  if (kind === "disabled") return "Fonte de placares ainda não ativada.";
+  if (kind === "stale") return "Os placares estão desatualizados. A tabela oficial continua disponível.";
+  if (kind === "unavailable") return "Não foi possível consultar os placares agora. Tente novamente em instantes.";
+  if (kind === "idle") return seasonEnded ? "Temporada 2026 encerrada. Sem jogos ao vivo neste momento." : "Sem jogos ao vivo neste momento.";
+  return "";
+}
+
 const localTime = new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit" });
 
 function element(doc, tag, value) {
@@ -162,8 +220,15 @@ function render(panel, baseline, snapshot) {
     scores.replaceChildren(...snapshot.active.map((m) => {
       const li = element(doc, "li");
       const stage = m.status === "halftime" ? "Intervalo" : m.minute === null ? "Em andamento" : m.minute + " min";
-      li.append(element(doc, "strong", m.home + " " + m.home_score + " × " + m.away_score + " " + m.away),
-        element(doc, "small", m.round === null ? stage : "Rodada " + m.round + " · " + stage));
+      const badge = element(doc, "span", m.round === null ? stage : "Rodada " + m.round + " · " + stage);
+      badge.className = "br-ao-vivo-badge";
+      const home = element(doc, "strong", m.home);
+      home.className = "br-live-home";
+      const score = element(doc, "b", m.home_score + " × " + m.away_score);
+      score.className = "br-live-score";
+      const away = element(doc, "strong", m.away);
+      away.className = "br-live-away";
+      li.append(badge, home, score, away);
       return li;
     }));
     scores.dataset.snapshot = scoreKey;
@@ -192,20 +257,33 @@ function render(panel, baseline, snapshot) {
 }
 
 export function install(panel, { fetcher = globalThis.fetch, now = Date.now, origin = globalThis.location?.origin,
-  schedule = globalThis.setTimeout, cancel = globalThis.clearTimeout } = {}) {
+  schedule = globalThis.setTimeout, cancel = globalThis.clearTimeout, onState = () => {}, resolveBaseline = null } = {}) {
   const endpoint = endpointURL(panel?.dataset.liveEndpoint, origin);
   if (!endpoint || !panel.ownerDocument || typeof fetcher !== "function") return null;
   const doc = panel.ownerDocument;
   let base = null;
   try { base = JSON.parse(panel.querySelector("[data-live-baseline]")?.textContent); } catch {}
   let current = null;
+  let state = "loading";
+  let seasonEnded = false;
+  let loadingBase = false;
   let timer;
   let recovery = 0;
   let pending = false;
   let stopped = false;
 
   function draw() {
-    render(panel, base, current && fresh(current.updated, now()) ? current : null);
+    const snapshot = current && fresh(current.updated, now()) ? current : null;
+    const displayState = current && !snapshot ? "stale" : state;
+    render(panel, base, snapshot);
+    onState(displayState, { seasonEnded: displayState === "idle" && seasonEnded });
+    if (snapshot?.active.length && !base && !loadingBase && resolveBaseline) {
+      loadingBase = true;
+      void Promise.resolve().then(resolveBaseline).then((result) => {
+        if (result) base = result;
+        if (!stopped && base) draw();
+      }).catch(() => {}).finally(() => { loadingBase = false; });
+    }
   }
 
   function next(delay) {
@@ -226,13 +304,18 @@ export function install(panel, { fetcher = globalThis.fetch, now = Date.now, ori
         headers: { Accept: "application/json" }, redirect: "error", signal: controller.signal });
       if (!res.ok) throw new Error("feed unavailable");
       const body = await res.json();
-      const candidate = parseSnapshot(body, now());
+      const { kind, snapshot: candidate, seasonEnded: ended } = feedState(body, now());
       // Delayed cache responses must not replace newer data already shown.
-      if (!candidate || !current || candidate.updated >= current.updated) current = candidate;
+      if (!candidate || !current || candidate.updated >= current.updated) {
+        current = candidate;
+        state = kind;
+        seasonEnded = Boolean(ended);
+      }
       recovery = 0;
       if (!current?.active.length) delay = IDLE_POLL;
     } catch {
       recovery++;
+      if (!current) state = "unavailable";
       delay = Math.min(POLL * 2 ** Math.min(recovery, 3), IDLE_POLL);
     } finally {
       cancel(timeout);
@@ -262,4 +345,3 @@ export function install(panel, { fetcher = globalThis.fetch, now = Date.now, ori
   return { refresh, stop };
 }
 
-if (typeof document !== "undefined") install(document.querySelector("[data-live-endpoint]"));
