@@ -255,3 +255,29 @@ test("production cron dispatches to the internal durable object; public handle c
   assert.equal((await handle(request({}, "POST", "https://quota.internal/refresh"), env, null, deps)).status, 404);
   assert.equal(posts, 1);
 });
+
+test("verified offseason is idle without data bindings and expires closed", async () => {
+  let calls = 0;
+  const binding = { get() { calls++; throw new Error("offseason must not read from data bindings"); } };
+  const expiry = "2027-01-01T00:00:00Z";
+  const env = { DEPLOYMENT_STAGE: "production", LIVE_MODE: "offseason",
+    OFFSEASON_VERIFIED_AT: "2026-12-03T12:00:22Z", OFFSEASON_UNTIL: expiry,
+    LIVE_SNAPSHOTS: binding, LIVE_BUDGET: binding };
+  const now = Date.parse("2026-12-03T22:00:00Z");
+  const resp = await handle(request({ Origin: SITE }), env, null, { now: () => now });
+  assert.equal(resp.status, 200);
+  assert.equal(resp.headers.get("cache-control"), "no-store");
+  assert.equal(resp.headers.get("access-control-allow-origin"), SITE);
+  assert.deepEqual(await resp.json(), {
+    version: 1, source: { id: "official-calendar", mode: "live" },
+    status: "idle", reason: "season_ended", updated_at: new Date(now).toISOString(), matches: [],
+  });
+  const expired = await handle(request(), env, null, { now: () => Date.parse(expiry) });
+  assert.equal(expired.status, 503);
+  const bad = await handle(request(), { ...env, OFFSEASON_UNTIL: "2028-01-01T00:00:00Z" }, null, { now: () => now });
+  assert.equal(bad.status, 503);
+  const preVerification = await handle(request(), env, null, { now: () => Date.parse("2026-12-03T00:00:00Z") });
+  assert.equal(preVerification.status, 503);
+  await scheduled({ scheduledTime: now }, env);
+  assert.equal(calls, 0);
+});

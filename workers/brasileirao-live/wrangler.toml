@@ -1,11 +1,13 @@
-name = "brasileirao-live"
+name = "brasileirao-rodadas-sportapi"
 main = "src/index.mjs"
 compatibility_date = "2026-12-01"
-workers_dev = false
+workers_dev = true
 preview_urls = false
 
 [vars]
-LIVE_MODE = "disabled"
+LIVE_MODE = "offseason"
+OFFSEASON_VERIFIED_AT = "2026-12-03T12:00:22Z"
+OFFSEASON_UNTIL = "2027-01-01T00:00:00Z"
 DEPLOYMENT_STAGE = "production"
 ENABLE_FIXTURE = "false"
 
@@ -17,5 +19,5 @@ class_name = "LiveBudget"
 tag = "v1"
 new_sqlite_classes = ["LiveBudget"]
 
-# No public routes, credentials, KV namespace, or scheduled ingestion are configured.
+# Public workers.dev is isolated; no custom domain, credentials, KV, or Cron here.
 # Production activation needs a real KV binding and an explicitly enabled Cron Trigger.

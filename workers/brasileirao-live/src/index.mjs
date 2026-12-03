@@ -105,6 +105,18 @@ export async function handle(request, env = {}, ctx, deps = {}) {
   const visibleOrigin = allowed ? origin : null;
   if (fixtureAllowed) return response(normalize(fixture(now), "fixture", "fixture", now), 200, visibleOrigin, method);
 
+  if (env.DEPLOYMENT_STAGE === "production" && env.LIVE_MODE === "offseason") {
+    const verified = time(env.OFFSEASON_VERIFIED_AT);
+    const expiry = time(env.OFFSEASON_UNTIL);
+    if (verified <= now && now < expiry && expiry - verified <= 31 * 24 * 60 * 60_000) {
+      return response({
+        version: 1, source: { id: "official-calendar", mode: "live" },
+        status: "idle", reason: "season_ended", updated_at: new Date(now).toISOString(), matches: [],
+      }, 200, visibleOrigin, method, "no-store");
+    }
+    return response(unavailable(), 503, visibleOrigin, method);
+  }
+
   const provider = env.LIVE_PROVIDER_ID;
   if (env.LIVE_MODE !== "live" || !/^[a-z][a-z0-9-]{1,40}$/.test(provider ?? "") ||
       ["none", "fixture"].includes(provider) || !env.LIVE_SNAPSHOTS) {
