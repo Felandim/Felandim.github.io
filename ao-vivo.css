@@ -1,0 +1,28 @@
+.br-ao-vivo-panel { margin: 1.5rem auto 0; }
+.br-ao-vivo-status { opacity: .8; margin: .35rem 0 1rem; }
+.br-ao-vivo-list { list-style: none; padding: 0; margin: 0; display: grid; gap: .75rem; }
+.br-ao-vivo-list li {
+  display: grid;
+  grid-template-columns: auto 1fr auto 1fr;
+  gap: .75rem;
+  align-items: center;
+  padding: .75rem 1rem;
+  border: 1px solid color-mix(in srgb, currentColor 18%, transparent);
+  border-radius: 12px;
+  background: color-mix(in srgb, #dfff00 8%, transparent);
+}
+.br-ao-vivo-badge {
+  font-size: .75rem;
+  font-weight: 700;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+  padding: .25rem .5rem;
+  border-radius: 999px;
+  background: #dfff00;
+  color: #101714;
+}
+.br-ao-vivo-list b { font-variant-numeric: tabular-nums; text-align: center; }
+@media (max-width: 640px) {
+  .br-ao-vivo-list li { grid-template-columns: auto 1fr; grid-template-areas: "badge badge" "home score" "away score"; }
+  .br-ao-vivo-list li .br-ao-vivo-badge { grid-area: badge; justify-self: start; }
+}
