@@ -1,0 +1,109 @@
+{
+  "block_id": "b15a10ef5077a57adcf7",
+  "round_key": "2026:38",
+  "summary_media_id": "18013653212778892",
+  "summary_permalink": "https://www.instagram.com/p/DgfeS-hFkSm/",
+  "match_keys": [
+    "[38, \"Athletico-PR\", \"São Paulo\"]",
+    "[38, \"Bahia\", \"Atlético-MG\"]",
+    "[38, \"Bragantino\", \"Fluminense\"]",
+    "[38, \"Cruzeiro\", \"Internacional\"]",
+    "[38, \"Flamengo\", \"Chapecoense\"]",
+    "[38, \"Grêmio\", \"Mirassol\"]",
+    "[38, \"Palmeiras\", \"Coritiba\"]",
+    "[38, \"Remo\", \"Corinthians\"]",
+    "[38, \"Santos\", \"Botafogo\"]",
+    "[38, \"Vasco\", \"Vitória\"]"
+  ],
+  "account_id": "17841429981371844",
+  "api_profile_id": "27834175349616492",
+  "username": "brasileiraoemrodadas",
+  "caption": "38ª rodada: Santos 4 x 0 Botafogo, Cruzeiro 3 x 2 Inter e Grêmio 1 x 0 Mirassol. Dois caíram, dois respiraram e o Santos foi pra pré-Libertadores. Qual meme resume sua última rodada?\n\nTemplates clássicos: Trade Offer, Panik/Kalm/Panik e Epic Handshake. Montagens com imagens existentes.",
+  "images": [
+    {
+      "file": "01.jpg",
+      "sha256": "8557ebbccce44e2c7f46009dd667f6fcd209812e04e78e68eb01a1e39bc137e3",
+      "match_key": "[38, \"Santos\", \"Botafogo\"]",
+      "match": {
+        "away": "Botafogo",
+        "date": "02/12/2026",
+        "home": "Santos",
+        "round": 38,
+        "score": "4 x 0",
+        "stadium": "Vila Belmiro",
+        "time": "21:30",
+        "url": "https://ge.globo.com/sp/santos-e-regiao/futebol/brasileirao-serie-a/jogo/02-12-2026/santos-botafogo.ghtml"
+      },
+      "template": "Trade-Offer",
+      "template_url": "https://raw.githubusercontent.com/cipherdragon/memebank/2a7c42493d12a181fba486494b023addd4d37b8f/Trade-Offer.jpg",
+      "image_urls": [
+        "https://raw.githubusercontent.com/cipherdragon/memebank/2a7c42493d12a181fba486494b023addd4d37b8f/Trade-Offer.jpg"
+      ],
+      "sources": [
+        "https://ge.globo.com/sp/santos-e-regiao/futebol/brasileirao-serie-a/jogo/02-12-2026/santos-botafogo.ghtml"
+      ]
+    },
+    {
+      "file": "02.jpg",
+      "sha256": "dd48fb32260a276d616064f51414067002d3a2b334d2d05e5797f1c8791ed74b",
+      "match_key": "[38, \"Cruzeiro\", \"Internacional\"]",
+      "match": {
+        "away": "Internacional",
+        "date": "02/12/2026",
+        "home": "Cruzeiro",
+        "round": 38,
+        "score": "3 x 2",
+        "stadium": "Mineirão",
+        "time": "21:30",
+        "url": "https://ge.globo.com/mg/futebol/brasileirao-serie-a/jogo/02-12-2026/cruzeiro-internacional.ghtml"
+      },
+      "template": "Panik-Kalm-Panik",
+      "template_url": "https://raw.githubusercontent.com/cipherdragon/memebank/2a7c42493d12a181fba486494b023addd4d37b8f/Panik-Kalm-Panik.jpg",
+      "image_urls": [
+        "https://raw.githubusercontent.com/cipherdragon/memebank/2a7c42493d12a181fba486494b023addd4d37b8f/Panik-Kalm-Panik.jpg"
+      ],
+      "sources": [
+        "https://ge.globo.com/mg/futebol/brasileirao-serie-a/jogo/02-12-2026/cruzeiro-internacional.ghtml"
+      ]
+    },
+    {
+      "file": "03.jpg",
+      "sha256": "61eecaf599b49448a0a6d41d7455cf5490680712bf0d9fa8ba9bdd93a249a29b",
+      "match_key": "[38, \"Grêmio\", \"Mirassol\"]",
+      "match": {
+        "away": "Mirassol",
+        "date": "02/12/2026",
+        "home": "Grêmio",
+        "round": 38,
+        "score": "1 x 0",
+        "stadium": "Arena do Grêmio",
+        "time": "21:30",
+        "url": "https://ge.globo.com/rs/futebol/brasileirao-serie-a/jogo/02-12-2026/gremio-mirassol.ghtml"
+      },
+      "template": "Epic-Handshake",
+      "template_url": "https://raw.githubusercontent.com/cipherdragon/memebank/2a7c42493d12a181fba486494b023addd4d37b8f/Epic-Handshake.jpg",
+      "image_urls": [
+        "https://raw.githubusercontent.com/cipherdragon/memebank/2a7c42493d12a181fba486494b023addd4d37b8f/Epic-Handshake.jpg"
+      ],
+      "sources": [
+        "https://ge.globo.com/rs/futebol/brasileirao-serie-a/jogo/02-12-2026/gremio-mirassol.ghtml"
+      ]
+    }
+  ],
+  "reviewed": true,
+  "selection_reason": "Goleada que rebaixou o Botafogo e classificou Santos à pré-Libertadores; virada que rebaixou o Inter; vitória do Grêmio que salvou ambos os participantes.",
+  "verification": {
+    "workflow_run": 46681726281,
+    "job_id": 144407538573,
+    "account_carousels_checked": 10,
+    "duplicate_round38": false,
+    "summary_verified_at": "2026-12-03T16:22:23Z"
+  },
+  "research_sources": [
+    "https://internacional.com.br/noticias/masculino/derrota-no-mineirao",
+    "https://agenciabrasil.ebc.com.br/esportes/noticia/2026-12/brasileirao-botafogo-cai-pela-4a-vez-e-inter-tambem-e-rebaixado"
+  ],
+  "photo_research": "Fotos dos jogos pesquisadas nas páginas ge e no relato oficial do Internacional; não utilizadas nas artes para manter somente os templates originais.",
+  "editing": "Pillow: redimensionamento proporcional e textos Liberation Sans Bold; sem geração de imagens.",
+  "review_notes": "Três JPEG RGB 1080x1350 revisados visualmente: três jogos distintos, placares corretos, textos legíveis, templates existentes preservados. Panik/Kalm/Panik mantém os bordões; Trade Offer mantém os rótulos originais. Epic Handshake é o desenho clássico existente, sem recriação."
+}
