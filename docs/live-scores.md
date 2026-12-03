@@ -1,25 +1,18 @@
 # Placares ao vivo no site
 
-A página inicial usa a classificação estática quando o feed está desativado ou indisponível. Por padrão, `LIVE_ENDPOINT` em `brasileirao_2026/build.py` fica vazio: não são publicados o painel nem seus recursos e o navegador não consulta o endpoint.
+A página inicial preserva a classificação oficial e só mostra a caixa com jogos em andamento. Em /brasileirao/ao-vivo.html, o leitor vê mensagens diferentes para ausência de jogos, dados desatualizados e serviço indisponível. O endereço da fonte fica em WORKER_URL, em ao-vivo.js; com valor vazio não há consulta ao serviço.
 
-## Ativação
+## Ativação e rollback
 
-1. Verifique primeiro o provedor, o direito de exibição pública, o fuso, a cobertura e a coleta real do Worker. Não configure dados de teste como produção.
-2. Preencha `LIVE_ENDPOINT` com o caminho HTTPS do endpoint, como `/api/brasileirao/live`. Para outro host, o Worker deve autorizar a origem pública no CORS. Não coloque chaves, credenciais ou parâmetros no endereço.
-3. Regenere o site pelo build habitual e teste a página servida. Confirme o tipo JavaScript do módulo `brasileirao-live.mjs`, o status do GET e a ausência de erros do navegador.
-4. Se for preciso reverter, deixe `LIVE_ENDPOINT` vazio e gere novamente o HTML.
+Verifique a licença do provedor, a cobertura e a resposta real do Worker com o Origin de produção antes de preencher WORKER_URL. A URL é HTTPS, sem credenciais. Confirme o tipo JavaScript do módulo brasileirao-live.mjs, o GET, o CORS e o estado apresentado no site. Para reverter, deixe WORKER_URL vazio.
 
-## Contrato
+## Contrato e salvaguardas
 
-- Resposta JSON v1: `version: 1`, `source.mode: "live"`, `status: "live" | "idle"`, `updated_at` com ISO 8601 e fuso, lista `matches`.
-- A partida usa `competition: "serie-a-br"`, `round` numérica (ou `null` quando desconhecida), `home`, `away`, `home_score`, `away_score`, `status`, `kickoff_at` e `minute` opcional. A caixa mostra exclusivamente `live` e `halftime`.
-- O painel rejeita dados de simulação e dados com mais de três minutos. A consulta ocorre apenas com a página visível. Sem jogo em andamento, a frequência diminui.
-- A classificação provisória exige a rodada completa com 10 partidas únicas para cada rodada em andamento, confrontos correspondentes à base do site e conciliação dos placares já consolidados. Jogos em andamento sem rodada identificada ou dados incompletos suprimem a projeção sem substituir a tabela oficial.
+- JSON version:1 e source.mode:live. Jogos usam competition:serie-a-br, round numérica ou null, home, away, home_score, away_score, status, kickoff_at e minute opcional. Só live e halftime aparecem na lista.
+- Não se aceitam simulações, dados indisponíveis ou mais de três minutos de atraso. A consulta ocorre somente com a página visível; reduz a frequência quando não há jogos.
+- O estado de temporada encerrada só vem do Worker com a fonte official-calendar e a razão season_ended explícita. Não se deduz calendário a partir de um erro de rede.
+- Para a projeção, a página carrega a lista oficial local data/serie_a_2026.json apenas quando há jogo em andamento. A rodada deve conter os 10 confrontos, datas coerentes e placares finalizados idênticos aos já contados na base. Sem reconciliação, ficam os placares e a tabela oficial, sem projeção. Troque o arquivo-base quando mudar a temporada.
 
-## Testes locais
+## Testes
 
-```bash
-node --test tests/test_brasileirao_live.mjs
-```
-
-Os testes usam dados simulados localmente. Para validar produção é necessário observar o endpoint e o site durante um jogo real.
+Use node --test tests/test_brasileirao_live.mjs. São testes com dados locais; o estado real de jogos em andamento depende de observar o provedor durante uma partida.

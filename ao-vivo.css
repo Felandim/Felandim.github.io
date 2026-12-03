@@ -26,3 +26,14 @@
   .br-ao-vivo-list li { grid-template-columns: auto 1fr; grid-template-areas: "badge badge" "home score" "away score"; }
   .br-ao-vivo-list li .br-ao-vivo-badge { grid-area: badge; justify-self: start; }
 }
+
+.br-ao-vivo-panel[hidden], .br-ao-vivo-panel [hidden], [data-live-home][hidden] { display: none !important; }
+.br-ao-vivo-panel time { display: block; }
+.br-ao-vivo-standings { margin-top: 1rem; }
+.br-ao-vivo-standings summary { font-weight: 700; cursor: pointer; }
+.br-ao-vivo-standings .br-table-wrap { overflow-x: auto; }
+@media (max-width: 640px) {
+  .br-ao-vivo-list .br-live-home { grid-area: home; }
+  .br-ao-vivo-list .br-live-away { grid-area: away; }
+  .br-ao-vivo-list .br-live-score { grid-area: score; }
+}
