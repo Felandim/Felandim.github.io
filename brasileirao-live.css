@@ -1,0 +1,17 @@
+.br-live[hidden], .br-live [hidden] { display: none !important; }
+.br-live {
+  margin: .85rem 0 1rem;
+  padding: .95rem 1rem;
+  color: inherit;
+  background: #173126;
+  border: 1px solid #5eb487;
+  border-radius: .8rem;
+}
+.br-live-heading { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: .35rem 1rem; }
+.br-live-heading h2 { margin: 0; font-size: 1.15rem; }
+.br-live-heading time, .br-live small { color: #c1efd5; font-size: .83rem; }
+.br-live ul { padding: 0; margin: .65rem 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); gap: .45rem; }
+.br-live li { display: grid; padding: .5rem .6rem; background: #11241b; border-radius: .4rem; overflow-wrap: anywhere; }
+.br-live summary { cursor: pointer; font-weight: 700; }
+.br-live details p, .br-live > p { margin: .45rem 0; font-size: .88rem; }
+.br-live .br-table-wrap { overflow-x: auto; }
