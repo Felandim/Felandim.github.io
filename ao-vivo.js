@@ -1,7 +1,7 @@
 import { baselineFromFixtureData, install, stateText } from "./brasileirao-live.mjs?v=f1eebadb81a0";
 
-// Keep blank until the normalized, licensed Worker passes a production-origin check.
-const WORKER_URL = "";
+// Public, normalized Worker. Keep blank to disable requests; never place credentials here.
+const WORKER_URL = "https://brasileirao-rodadas-sportapi.landimdb.workers.dev/api/brasileirao/live";
 const root = document.querySelector("[data-ao-vivo]");
 const status = document.getElementById("ao-vivo-empty");
 if (root && !WORKER_URL && status) status.textContent = stateText("disabled");
