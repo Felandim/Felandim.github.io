@@ -15,7 +15,7 @@ from urllib.request import Request, urlopen
 ROOT = Path(__file__).resolve().parents[1]
 DATA_FILE = ROOT / "data" / "copa_do_brasil_2026.json"
 OUTPUT = ROOT / "copa-do-brasil" / "index.html"
-SITE_URL = "https://felandim.github.io"
+SITE_URL = "https://brasileiraoemrodadas.com.br"
 TABLE_ID = "11c5766c-f8f6-4e1b-b5e0-7309f67b54e9"
 API = f"https://api.globoesporte.globo.com/tabela/{TABLE_ID}/fase"
 SOURCE = "https://ge.globo.com/futebol/copa-do-brasil/"

@@ -22,7 +22,7 @@ MATCHES_FILE = ROOT / "data" / "serie_a_2026.json"
 SCORERS_FILE = ROOT / "data" / "serie_a_2026_scorers.json"
 INSIGHTS_FILE = ROOT / "data" / "brasileirao_2026_insights.json"
 OUTPUT = ROOT / "brasileirao"
-SITE_URL = "https://felandim.github.io"
+SITE_URL = "https://brasileiraoemrodadas.com.br"
 SEASON = 2026
 
 
