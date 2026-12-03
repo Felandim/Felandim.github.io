@@ -1,0 +1,21 @@
+name = "brasileirao-live"
+main = "src/index.mjs"
+compatibility_date = "2026-12-01"
+workers_dev = false
+preview_urls = false
+
+[vars]
+LIVE_MODE = "disabled"
+DEPLOYMENT_STAGE = "production"
+ENABLE_FIXTURE = "false"
+
+[[durable_objects.bindings]]
+name = "LIVE_BUDGET"
+class_name = "LiveBudget"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["LiveBudget"]
+
+# No public routes, credentials, KV namespace, or scheduled ingestion are configured.
+# Production activation needs a real KV binding and an explicitly enabled Cron Trigger.
