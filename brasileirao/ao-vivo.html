@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Ao vivo | Rodada a Rodada</title>
+  <meta name="description" content="Placares ao vivo do Brasileirão Série A.">
+  <meta name="theme-color" content="#101714">
+  <link rel="canonical" href="https://brasileiraoemrodadas.com.br/brasileirao/ao-vivo.html">
+  <link rel="stylesheet" href="../style.css">
+  <link rel="stylesheet" href="../ao-vivo.css">
+</head>
+<body class="br-page">
+  <a class="skip-link" href="#conteudo">Pular para o conteúdo</a>
+  <header class="br-header">
+    <div class="br-shell br-nav">
+      <a class="br-brand" href="../index.html" aria-label="Rodada a Rodada — página inicial"><span>R/R</span><strong>Rodada a Rodada</strong></a>
+      <nav aria-label="Navegação principal">
+        <a href="classificacao-rodada-a-rodada.html">Classificação</a>
+        <a href="artilharia-rodada-a-rodada.html">Artilharia</a>
+        <a href="comparador-times.html">Comparar</a>
+        <a href="ao-vivo.html" aria-current="page">Ao vivo</a>
+        <a href="../index.html#rodadas">Rodadas</a>
+      </nav>
+    </div>
+  </header>
+  <main id="conteudo">
+    <section class="br-section" aria-labelledby="ao-vivo-title">
+      <div class="br-shell">
+        <p class="br-kicker">Brasileirão Série A</p>
+        <h1 id="ao-vivo-title">Ao vivo</h1>
+        <p>Os placares aparecem automaticamente quando houver jogos em andamento. Sem jogos, esta página fica quieta.</p>
+      </div>
+      <div data-ao-vivo></div>
+      <div class="br-shell" style="margin-top:1.5rem">
+        <p class="br-ao-vivo-status" id="ao-vivo-empty" aria-live="polite">Carregando…</p>
+      </div>
+    </section>
+  </main>
+  <footer class="br-footer">
+    <div class="br-shell">
+      <strong>Rodada a Rodada · Brasileirão</strong>
+      <p>Leitura independente construída com resultados públicos.</p>
+      <div><a href="../projetos.html">Projetos</a><a href="../about.html">Sobre</a><a href="../privacy.html">Privacidade</a></div>
+    </div>
+  </footer>
+  <script src="../ao-vivo.js" defer></script>
+  <script>
+    // Mirror empty-state text when the widget stays hidden (off-season / no live games).
+    document.addEventListener("DOMContentLoaded", () => {
+      const empty = document.getElementById("ao-vivo-empty");
+      const panel = document.querySelector("[data-ao-vivo] .br-ao-vivo-panel");
+      const sync = () => {
+        if (!empty) return;
+        if (panel && !panel.hidden) empty.textContent = "";
+        else empty.textContent = "Sem jogos ao vivo agora.";
+      };
+      setInterval(sync, 1000);
+      setTimeout(sync, 1500);
+    });
+  </script>
+</body>
+</html>
