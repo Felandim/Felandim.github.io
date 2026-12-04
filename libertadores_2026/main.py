@@ -270,7 +270,7 @@ def build_page(data: dict[str, Any]) -> str:
     completed = sum(1 for game in data["matches"] if game["completed"])
     upcoming = len(data["matches"]) - completed
     phase_options = "".join(f'<option value="{esc(phase["name"], True)}">{esc(phase["name"])}</option>' for phase in data["phases"])
-    json_ld = json.dumps({"@context": "https://schema.org", "@type": "SportsEvent", "name": data["competition"], "startDate": data["start_date"], "endDate": data["end_date"], "url": f"{SITE_URL}/libertadores/"}, ensure_ascii=False, separators=(",", ":"))
+    json_ld = json.dumps({"@context": "https://schema.org", "@type": "CollectionPage", "name": data["competition"], "url": f"{SITE_URL}/libertadores/"}, ensure_ascii=False, separators=(",", ":"))
     return f'''<!doctype html>
 <html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Libertadores 2026: tabela, jogos, mata-mata e artilharia</title><meta name="description" content="Acompanhe grupos, classificação, todos os jogos, mata-mata, artilharia e participantes da Libertadores 2026."><meta name="theme-color" content="#071c18"><link rel="canonical" href="{SITE_URL}/libertadores/"><meta property="og:title" content="Libertadores 2026 completa"><meta property="og:description" content="Tabela, jogos, mata-mata e artilharia em uma única página."><meta property="og:url" content="{SITE_URL}/libertadores/"><meta property="og:type" content="website"><meta property="og:locale" content="pt_BR"><meta name="twitter:card" content="summary"><link rel="stylesheet" href="../style.css"><script type="application/ld+json">{json_ld}</script></head>
 <body class="br-page lib-page"><a class="skip-link" href="#conteudo">Pular para o conteúdo</a>
