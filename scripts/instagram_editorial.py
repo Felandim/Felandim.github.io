@@ -1018,6 +1018,50 @@ def final_day_survival_spotlight(
     }
 
 
+def season_scoring_milestone_spotlight(
+    insights: dict,
+    matches: list[dict],
+    total_rounds: int = 38,
+    minimum_goals: int = 1000,
+) -> dict | None:
+    """Resume uma temporada de mil gols apenas após a rodada final completa."""
+    snapshots = insights.get("snapshots", [])
+    if not snapshots:
+        return None
+    latest = snapshots[-1]
+    table = latest.get("table", [])
+    match_rounds = {int(match.get("round") or 0) for match in matches}
+    if int(latest.get("round") or 0) != total_rounds or total_rounds not in match_rounds:
+        return None
+    if len(table) != 20 or any(int(row.get("played") or 0) < total_rounds for row in table):
+        return None
+
+    rounds = insights.get("rounds", [])
+    round_numbers = {int(round_data.get("round") or 0) for round_data in rounds}
+    if round_numbers != set(range(1, total_rounds + 1)):
+        return None
+    total_matches = sum(int(round_data.get("matches") or 0) for round_data in rounds)
+    total_goals = sum(int(round_data.get("goals") or 0) for round_data in rounds)
+    if total_matches != total_rounds * 10 or total_goals < minimum_goals:
+        return None
+
+    average = total_goals / total_matches
+    goals_text = f"{total_goals:,}".replace(",", ".")
+    average_text = f"{average:.2f}".replace(".", ",")
+    return {
+        "kind": "season_scoring_milestone",
+        "label": "TEMPORADA DE MIL GOLS",
+        "text": f"{goals_text} gols em {total_matches} jogos • média de {average_text}",
+        "caption": (
+            f"Temporada de mil gols: o Brasileirão terminou com {goals_text} gols em "
+            f"{total_matches} jogos, média de {average_text} por partida."
+        ),
+        "goals": total_goals,
+        "matches": total_matches,
+        "average": average,
+    }
+
+
 def title_match_point_spotlight(
     insights: dict,
     matches: list[dict],
@@ -1115,6 +1159,9 @@ def editorial_spotlight(insights: dict, matches: list[dict], scorer_data: dict |
     final_day_survival = final_day_survival_spotlight(insights, matches)
     if final_day_survival:
         return final_day_survival
+    season_milestone = season_scoring_milestone_spotlight(insights, matches)
+    if season_milestone:
+        return season_milestone
     clinched = clinched_status_spotlight(insights)
     if clinched:
         return clinched
@@ -1154,8 +1201,12 @@ def build_caption(insights: dict, matches: list[dict], scorer_data: dict | None 
     table = snapshot["table"]
     spotlight = editorial_spotlight(insights, matches, scorer_data)
     story = _spotlight_sentence(spotlight)
+    season_milestone = season_scoring_milestone_spotlight(insights, matches)
+    season_context = None
+    if season_milestone and spotlight.get("kind") != "season_scoring_milestone":
+        season_context = season_milestone["caption"]
     partial = " (parcial)" if latest.get("matches", 10) < 10 else ""
-    lines = [story, f"Brasileirão {insights['season']} — rodada {latest['round']}{partial}.", "", f"Líder: {table[0]['team']} — {table[0]['points']} pts.", f"G4: {', '.join(row['team'] for row in table[:4])}.", f"Z4: {', '.join(row['team'] for row in table[-4:])}.", *_standings_context(table), "", f"Mais números e evolução rodada a rodada: {instagram_daily.SITE_URL}", "", "#Brasileirao #Brasileirao2026 #FutebolBrasileiro #SerieA"]
+    lines = [story, f"Brasileirão {insights['season']} — rodada {latest['round']}{partial}.", season_context, "", f"Líder: {table[0]['team']} — {table[0]['points']} pts.", f"G4: {', '.join(row['team'] for row in table[:4])}.", f"Z4: {', '.join(row['team'] for row in table[-4:])}.", *_standings_context(table), "", f"Mais números e evolução rodada a rodada: {instagram_daily.SITE_URL}", "", "#Brasileirao #Brasileirao2026 #FutebolBrasileiro #SerieA"]
     return "\n".join(line for line in lines if line is not None)[:2200]
 
 

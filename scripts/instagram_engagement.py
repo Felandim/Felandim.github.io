@@ -147,6 +147,8 @@ def engagement_question(spotlight: dict) -> str:
         if survivor and relegated:
             return f"O que decidiu a permanência do {survivor} sobre o {relegated}?"
         return "O que decidiu a luta contra o rebaixamento?"
+    if kind == "season_scoring_milestone":
+        return "Qual foi o gol mais marcante do seu Brasileirão?"
     if kind == "scoring_surge":
         return "Esse ritmo de gols se mantém até o fim da rodada?"
     if kind == "scoring_drought":
