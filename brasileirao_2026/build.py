@@ -431,6 +431,37 @@ def home_content(insights: dict[str, Any], matches: list[dict[str, Any]]) -> str
     current = insights["snapshots"][-1]["table"]
     latest = insights["rounds"][-1]
     leader = current[0]
+    season_complete = (
+        insights["current_round"] >= 38
+        and len(current) == 20
+        and all(int(row.get("played") or 0) >= 38 for row in current)
+    )
+    total_matches = sum(int(round_data["matches"]) for round_data in insights["rounds"])
+    total_goals = sum(int(round_data["goals"]) for round_data in insights["rounds"])
+    total_goals_text = f"{total_goals:,}".replace(",", ".")
+    standings_kicker = (
+        f"Brasileirão Série A · {SEASON} · Temporada concluída"
+        if season_complete else
+        f"Brasileirão Série A · {SEASON} · Rodada {insights['current_round']}"
+    )
+    standings_title = "Classificação final" if season_complete else "Classificação"
+    leader_label = "Campeão" if season_complete else "Líder"
+    scorer_link = "Ver artilharia final →" if season_complete else "Abrir corrida →"
+    round_link = (
+        "Rever rodada decisiva →" if season_complete else
+        f"Ver a rodada {insights['current_round']} →"
+    )
+    rankings_kicker = "Rankings finais" if season_complete else "Rankings atualizados"
+    rankings_heading = "Quem dominou o campeonato?" if season_complete else "Quem domina o campeonato?"
+    ticker = (
+        f'<span>Temporada concluída</span><strong>{total_goals_text} gols</strong>'
+        f'<strong>{team_badge(leader["team"], "ticker")} campeão</strong>'
+        f'<strong>{total_matches} jogos disputados</strong>'
+        if season_complete else
+        f'<span>Rodada {insights["current_round"]}</span><strong>{latest["goals"]} gols</strong>'
+        f'<strong>{team_badge(latest["leader"], "ticker")} na liderança</strong>'
+        f'<strong>{latest["matches"]} jogos concluídos</strong>'
+    )
     top_scorer = insights["scorers"][-1]["ranking"][0] if insights["scorers"] and insights["scorers"][-1]["ranking"] else None
     scorer_text = (
         f'{esc(top_scorer["name"])}<small>{top_scorer["goals"]} gols · {team_badge(top_scorer["team"], "scorer")}</small>'
@@ -440,12 +471,12 @@ def home_content(insights: dict[str, Any], matches: list[dict[str, Any]]) -> str
     rounds = round_archive(insights["current_round"], "brasileirao/rodadas/", "home")
     rankings = rankings_data(insights)
     return f'''<section class="br-home-standings" aria-labelledby="home-standings-title"><div class="br-shell">
-<div class="br-home-heading"><div><p class="br-kicker">Brasileirão Série A · {SEASON} · Rodada {insights['current_round']}</p><h1 id="home-standings-title">Classificação</h1></div><a href="brasileirao/classificacao-rodada-a-rodada.html">Ver rodada a rodada →</a></div>
+<div class="br-home-heading"><div><p class="br-kicker">{standings_kicker}</p><h1 id="home-standings-title">{standings_title}</h1></div><a href="brasileirao/classificacao-rodada-a-rodada.html">Ver rodada a rodada →</a></div>
 <div class="br-zone-previews" aria-label="Resumo do G4 e Z4">{zone_preview(current[:4], 'g4', 'Os quatro primeiros')}{zone_preview(current[-4:], 'z4', 'Zona de rebaixamento')}</div>
 <div class="br-home-grid"><div class="br-home-table">{table_html(current, team_prefix='brasileirao/times/')}<p class="br-home-table-note"><span><i class="g4" aria-hidden="true"></i>G4 · 1º ao 4º</span><span><i class="z4" aria-hidden="true"></i>Z4 · 17º ao 20º</span></p></div>
-<aside class="br-home-highlights" aria-label="Agenda e destaques da temporada">{upcoming_panel(matches, insights["current_round"], "brasileirao/")}<article class="br-ranking-card br-home-leader"><span>Líder</span><strong class="br-leader-name">{team_badge(leader['team'], 'leader-card')}</strong><b>{leader['points']} pts</b><small>{leader['wins']} vitórias · saldo {leader['gd']:+d}</small></article><article class="br-ranking-card br-ranking-card-hot"><span>Artilharia</span><strong>{scorer_text}</strong><a href="brasileirao/artilharia-rodada-a-rodada.html">Abrir corrida →</a></article><a class="br-home-round-link" href="brasileirao/rodadas/rodada-{insights['current_round']}.html">Ver a rodada {insights['current_round']} →</a></aside></div></div></section>
-<section class="br-ticker"><div class="br-shell"><span>Rodada {insights['current_round']}</span><strong>{latest['goals']} gols</strong><strong>{team_badge(latest['leader'], 'ticker')} na liderança</strong><strong>{latest['matches']} jogos concluídos</strong></div></section>
-<section class="br-record-preview"><div class="br-shell"><div class="br-section-head"><div><p class="br-kicker">Rankings atualizados</p><h2>Quem domina o campeonato?</h2></div><a href="brasileirao/rankings-recordes.html">Ver todos os rankings →</a></div><div class="br-record-preview-grid">{record_preview(rankings)}</div></div></section>
+<aside class="br-home-highlights" aria-label="Resumo e destaques da temporada">{upcoming_panel(matches, insights["current_round"], "brasileirao/")}<article class="br-ranking-card br-home-leader"><span>{leader_label}</span><strong class="br-leader-name">{team_badge(leader['team'], 'leader-card')}</strong><b>{leader['points']} pts</b><small>{leader['wins']} vitórias · saldo {leader['gd']:+d}</small></article><article class="br-ranking-card br-ranking-card-hot"><span>Artilharia</span><strong>{scorer_text}</strong><a href="brasileirao/artilharia-rodada-a-rodada.html">{scorer_link}</a></article><a class="br-home-round-link" href="brasileirao/rodadas/rodada-{insights['current_round']}.html">{round_link}</a></aside></div></div></section>
+<section class="br-ticker"><div class="br-shell">{ticker}</div></section>
+<section class="br-record-preview"><div class="br-shell"><div class="br-section-head"><div><p class="br-kicker">{rankings_kicker}</p><h2>{rankings_heading}</h2></div><a href="brasileirao/rankings-recordes.html">Ver todos os rankings →</a></div><div class="br-record-preview-grid">{record_preview(rankings)}</div></div></section>
 <section class="br-section br-section-dark"><div class="br-shell"><div class="br-section-head"><div><p class="br-kicker">O que mudou</p><h2>Raio-x da rodada {latest['round']}</h2></div><a href="brasileirao/rodadas/rodada-{latest['round']}.html">Ler resumo completo →</a></div><div class="br-change-grid"><article><span>01</span><h3>Liderança</h3><p>{team_badge(latest['leader'], 'sentence')}{' assumiu a ponta.' if latest['leader_changed'] else ' manteve a ponta.'}</p></article><article><span>02</span><h3>Maior subida</h3><p>{team_badge_list(latest['biggest_rise']['teams'], 'sentence', 'Sem mudança')} · {latest['biggest_rise']['places']} posições</p></article><article><span>03</span><h3>Z4</h3><p>Entraram: {team_badge_list(latest['z4_in'], 'sentence')}<br>Saíram: {team_badge_list(latest['z4_out'], 'sentence')}</p></article></div></div></section>
 <section class="br-compare-promo"><div class="br-shell br-compare-promo-grid"><div><p class="br-kicker">Novo comparador</p><h2>{team_badge(leader['team'], 'headline')} ou {team_badge(current[1]['team'], 'headline')}: quem fez a melhor campanha?</h2><p>Coloque dois times frente a frente e acompanhe a disputa rodada a rodada.</p></div><a class="br-button" href="brasileirao/comparador-times.html">Comparar times</a></div></section>
 <section class="br-section" id="times"><div class="br-shell"><div class="br-section-head"><div><p class="br-kicker">20 trajetórias</p><h2>Escolha seu time</h2></div></div>{team_picker}</div></section>

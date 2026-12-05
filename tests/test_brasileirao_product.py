@@ -55,12 +55,34 @@ def test_generated_product_pages_exist_and_have_main_navigation_labels():
 def test_home_prioritizes_brasileirao_and_keeps_portfolio_navigable():
     source = (ROOT / "index.html").read_text(encoding="utf-8")
     assert "A tabela tem memória" not in source
-    assert 'id="home-standings-title">Classificação</h1>' in source
+    assert 'id="home-standings-title">Classificação final</h1>' in source
     assert source.index("data-standings-table") < source.index("br-home-highlights")
     assert "Classificação" in source
     assert "Artilharia" in source
     assert 'href="projetos.html"' in source
     assert 'href="about.html"' in source
+
+
+def test_home_uses_final_season_language_after_all_380_matches():
+    source = (ROOT / "index.html").read_text(encoding="utf-8")
+    insights = load("brasileirao_2026_insights.json")
+    final_table = insights["snapshots"][-1]["table"]
+    total_matches = sum(item["matches"] for item in insights["rounds"])
+    total_goals = sum(item["goals"] for item in insights["rounds"])
+
+    assert insights["current_round"] == 38
+    assert all(row["played"] == 38 for row in final_table)
+    assert total_matches == 380
+    assert "Brasileirão Série A · 2026 · Temporada concluída" in source
+    assert '<article class="br-ranking-card br-home-leader"><span>Campeão</span>' in source
+    assert "Ver artilharia final →" in source
+    assert "Rever rodada decisiva →" in source
+    assert f'<strong>{total_goals:,} gols</strong>'.replace(",", ".") in source
+    assert "Flamengo</span></span> campeão" in source
+    assert f"<strong>{total_matches} jogos disputados</strong>" in source
+    assert "Rankings finais" in source
+    assert "Quem dominou o campeonato?" in source
+    assert " na liderança</strong>" not in source
 
 
 def test_generated_pages_have_social_images_and_large_twitter_cards():
