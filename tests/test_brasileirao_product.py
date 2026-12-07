@@ -702,6 +702,10 @@ def test_team_finder_is_accessible_progressive_and_filters_names():
     assert 'normalize("NFD")' in script
     assert '.includes(query)' in script
     assert 'event.key === "Escape"' in script
+    assert 'event.key === "ArrowDown"' in script
+    assert 'event.key === "Enter"' in script
+    assert 'event.key === "ArrowUp"' in script
+    assert "location.assign(only.href)" in script
     assert 'visible === 1 ? "time encontrado" : "times encontrados"' in script
     assert ".br-team-chip[hidden]" in css
     assert ".br-team-search-row:focus-within" in css
@@ -736,6 +740,16 @@ def test_team_finder_filters_accent_insensitively_in_browser():
         assert visible.count() == 1
         assert "São Paulo" in visible.first.text_content()
         assert page.locator("#team-search-status-hub").text_content() == "1 time encontrado."
+
+        search.press("ArrowDown")
+        assert visible.first.evaluate("element => element === document.activeElement")
+        visible.first.press("ArrowUp")
+        assert search.evaluate("element => element === document.activeElement")
+        search.press("Enter")
+        page.wait_for_url("**/times/sao-paulo.html")
+        page.go_back(wait_until="domcontentloaded")
+        search = page.locator("#team-search-hub")
+        assert search.is_visible()
 
         search.fill("time inexistente")
         assert page.locator("#team-list-hub .br-team-chip:visible").count() == 0

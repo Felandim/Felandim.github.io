@@ -178,6 +178,7 @@
       if (!input || !clear || !list || !empty || !status) return;
 
       const teams = [...list.querySelectorAll(".br-team-chip")];
+      const visibleTeams = () => teams.filter(team => !team.hidden);
       const update = () => {
         const query = normalizeTeamSearch(input.value);
         let visible = 0;
@@ -199,6 +200,25 @@
         if (event.key === "Escape" && input.value) {
           input.value = "";
           update();
+        } else if (event.key === "ArrowDown") {
+          const first = visibleTeams()[0];
+          if (first) {
+            event.preventDefault();
+            first.focus();
+          }
+        } else if (event.key === "Enter") {
+          const [only, extra] = visibleTeams();
+          if (only && !extra) {
+            event.preventDefault();
+            status.textContent = `Abrindo ${only.textContent.trim()}…`;
+            location.assign(only.href);
+          }
+        }
+      });
+      list.addEventListener("keydown", event => {
+        if (event.key === "ArrowUp" && event.target === visibleTeams()[0]) {
+          event.preventDefault();
+          input.focus();
         }
       });
       clear.addEventListener("click", () => {
