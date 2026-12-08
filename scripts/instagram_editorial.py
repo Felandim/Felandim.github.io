@@ -1062,6 +1062,60 @@ def season_scoring_milestone_spotlight(
     }
 
 
+def champion_campaign_spotlight(
+    insights: dict,
+    matches: list[dict],
+    total_rounds: int = 38,
+) -> dict | None:
+    """Resume a campanha do campeão apenas após a tabela final completa."""
+    snapshots = insights.get("snapshots", [])
+    if not snapshots:
+        return None
+    latest = snapshots[-1]
+    table = latest.get("table", [])
+    match_rounds = {int(match.get("round") or 0) for match in matches}
+    if int(latest.get("round") or 0) != total_rounds or total_rounds not in match_rounds:
+        return None
+    if len(table) != 20 or any(int(row.get("played") or 0) < total_rounds for row in table):
+        return None
+
+    champion = min(table, key=lambda row: int(row.get("position") or 99))
+    runner_up = min(
+        (row for row in table if row is not champion),
+        key=lambda row: int(row.get("position") or 99),
+        default=None,
+    )
+    required = ("team", "points", "wins", "gd")
+    if not runner_up or any(field not in champion for field in required) or "points" not in runner_up:
+        return None
+
+    points = int(champion["points"])
+    wins = int(champion["wins"])
+    goal_difference = int(champion["gd"])
+    gap = points - int(runner_up["points"])
+    gap_unit = "ponto" if gap == 1 else "pontos"
+    goal_difference_text = f"{goal_difference:+d}"
+    return {
+        "kind": "champion_campaign",
+        "label": "CAMPANHA CAMPEÃ",
+        "text": (
+            f"{champion['team']} • {points} pts • {wins} vitórias • "
+            f"saldo {goal_difference_text}"
+        ),
+        "caption": (
+            f"Campanha campeã: o {champion['team']} terminou com {points} pontos, "
+            f"{wins} vitórias e saldo {goal_difference_text} — {gap} {gap_unit} "
+            f"à frente do vice {runner_up['team']}."
+        ),
+        "team": champion["team"],
+        "runner_up": runner_up["team"],
+        "points": points,
+        "wins": wins,
+        "goal_difference": goal_difference,
+        "gap": gap,
+    }
+
+
 def title_match_point_spotlight(
     insights: dict,
     matches: list[dict],
@@ -1162,6 +1216,9 @@ def editorial_spotlight(insights: dict, matches: list[dict], scorer_data: dict |
     season_milestone = season_scoring_milestone_spotlight(insights, matches)
     if season_milestone:
         return season_milestone
+    champion_campaign = champion_campaign_spotlight(insights, matches)
+    if champion_campaign:
+        return champion_campaign
     clinched = clinched_status_spotlight(insights)
     if clinched:
         return clinched
@@ -1205,8 +1262,12 @@ def build_caption(insights: dict, matches: list[dict], scorer_data: dict | None 
     season_context = None
     if season_milestone and spotlight.get("kind") != "season_scoring_milestone":
         season_context = season_milestone["caption"]
+    champion_campaign = champion_campaign_spotlight(insights, matches)
+    champion_context = None
+    if champion_campaign and spotlight.get("kind") != "champion_campaign":
+        champion_context = champion_campaign["caption"]
     partial = " (parcial)" if latest.get("matches", 10) < 10 else ""
-    lines = [story, f"Brasileirão {insights['season']} — rodada {latest['round']}{partial}.", season_context, "", f"Líder: {table[0]['team']} — {table[0]['points']} pts.", f"G4: {', '.join(row['team'] for row in table[:4])}.", f"Z4: {', '.join(row['team'] for row in table[-4:])}.", *_standings_context(table), "", f"Mais números e evolução rodada a rodada: {instagram_daily.SITE_URL}", "", "#Brasileirao #Brasileirao2026 #FutebolBrasileiro #SerieA"]
+    lines = [story, f"Brasileirão {insights['season']} — rodada {latest['round']}{partial}.", champion_context, season_context, "", f"Líder: {table[0]['team']} — {table[0]['points']} pts.", f"G4: {', '.join(row['team'] for row in table[:4])}.", f"Z4: {', '.join(row['team'] for row in table[-4:])}.", *_standings_context(table), "", f"Mais números e evolução rodada a rodada: {instagram_daily.SITE_URL}", "", "#Brasileirao #Brasileirao2026 #FutebolBrasileiro #SerieA"]
     return "\n".join(line for line in lines if line is not None)[:2200]
 
 

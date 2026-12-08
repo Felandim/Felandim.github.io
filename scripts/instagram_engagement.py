@@ -129,6 +129,17 @@ def engagement_question(spotlight: dict) -> str:
     if kind == "champion_clinched":
         team = str(spotlight.get("team", "")).strip()
         return f"Quem foi o principal nome do título do {team}?" if team else "Quem foi o principal nome do título?"
+    if kind == "champion_campaign":
+        team = str(spotlight.get("team", "")).strip()
+        points = spotlight.get("points")
+        wins = spotlight.get("wins")
+        goal_difference = spotlight.get("goal_difference")
+        if team and points is not None and wins is not None and goal_difference is not None:
+            return (
+                f"Qual número melhor resume o título do {team}: {points} pontos, "
+                f"{wins} vitórias ou saldo {int(goal_difference):+d}?"
+            )
+        return "Qual número melhor resume a campanha campeã?"
     if kind == "title_match_point":
         team = str(spotlight.get("team", "")).strip()
         return f"O {team} confirma o título na próxima rodada?" if team else "O título sai na próxima rodada?"
