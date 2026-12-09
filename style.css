@@ -543,6 +543,15 @@ h3 { margin-bottom: 12px; font-size: 1.35rem; }
 .br-round-jump input:focus-visible, .br-round-jump button:focus-visible { position: relative; z-index: 1; outline: 3px solid #984333; outline-offset: 2px; }
 .br-round-jump input[aria-invalid="true"] { border-color: #a62b1f; box-shadow: inset 0 0 0 1px #a62b1f; }
 .br-round-jump-status { min-height: 1.35em; margin: 7px 0 0; color: #6b3128; font-size: .75rem; font-weight: 750; }
+.br-round-resume { max-width: 620px; min-height: 72px; margin: -16px 0 28px; padding: 14px 18px; display: flex; align-items: center; justify-content: space-between; gap: 18px; color: #f6f4ec; background: var(--br-ink); border: 1px solid var(--br-ink); text-decoration: none; }
+.br-round-resume span { display: grid; gap: 3px; }
+.br-round-resume small { color: #bdc7c0; font-size: .7rem; font-weight: 760; letter-spacing: .08em; text-transform: uppercase; }
+.br-round-resume strong { font-size: .94rem; }
+.br-round-resume b { color: var(--br-hot); font-size: 1.45rem; transition: transform .18s ease; }
+.br-round-resume:hover { color: var(--br-ink); background: var(--br-hot); }
+.br-round-resume:hover small { color: #48544d; }
+.br-round-resume:hover b { color: var(--br-ink); transform: translateX(4px); }
+.br-round-resume:focus-visible { outline: 3px solid #984333; outline-offset: 3px; }
 .br-round-links { display: grid; grid-template-columns: repeat(6, 1fr); border-top: 1px solid #bfc3b9; border-left: 1px solid #bfc3b9; }
 .br-round-links a { min-height: 116px; display: flex; flex-direction: column; justify-content: space-between; padding: 18px; border-right: 1px solid #bfc3b9; border-bottom: 1px solid #bfc3b9; font-size: .76rem; font-weight: 820; text-decoration: none; }
 .br-round-links a:hover { background: var(--br-hot); }

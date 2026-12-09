@@ -786,8 +786,13 @@ def test_round_archive_jump_is_accessible_and_preserves_static_links():
     assert 'input.setAttribute("aria-invalid", "true")' in script
     assert 'Escolha uma rodada entre ${minimum} e ${maximum}.' in script
     assert 'location.assign(new URL(' in script
+    assert 'roundResumeStorageKey = "brasileirao:last-visited-round"' in script
+    assert 'location.pathname.match(/\\/rodadas\\/rodada-(\\d+)\\.html$/)' in script
+    assert 'resume.dataset.roundResume = ""' in script
+    assert 'Última rodada visitada' in script
     assert '.br-round-jump input:focus-visible' in css
     assert '.br-round-jump input[aria-invalid="true"]' in css
+    assert '.br-round-resume:focus-visible' in css
 
 
 def test_round_archive_jump_validates_and_opens_round_in_browser():
@@ -809,6 +814,24 @@ def test_round_archive_jump_validates_and_opens_round_in_browser():
         page.locator("[data-round-jump] button").click()
         page.wait_for_url("**/rodadas/rodada-2.html")
         assert page.url.endswith("/rodadas/rodada-2.html")
+        browser.close()
+
+
+def test_round_archive_offers_resume_link_for_last_visited_round_in_browser():
+    from playwright.sync_api import sync_playwright
+
+    with sync_playwright() as playwright:
+        browser = playwright.chromium.launch()
+        page = browser.new_page()
+        page.goto((ROOT / "brasileirao/index.html").as_uri(), wait_until="domcontentloaded")
+        page.evaluate("localStorage.setItem('brasileirao:last-visited-round', '12')")
+        page.reload(wait_until="domcontentloaded")
+
+        resume = page.locator("[data-round-resume]")
+        assert resume.is_visible()
+        assert resume.get_attribute("aria-label") == "Continuar na rodada 12, última rodada visitada"
+        assert resume.get_attribute("href").endswith("/rodadas/rodada-12.html")
+        assert resume.locator("strong").text_content() == "Continuar na rodada 12"
         browser.close()
 
 

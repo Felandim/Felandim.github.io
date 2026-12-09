@@ -232,6 +232,31 @@
 
   initTeamFinders();
 
+  const roundResumeStorageKey = "brasileirao:last-visited-round";
+
+  function rememberCurrentRound() {
+    const match = location.pathname.match(/\/rodadas\/rodada-(\d+)\.html$/);
+    const round = Number(match?.[1]);
+    if (!Number.isInteger(round) || round < 1 || round > 38) return;
+
+    try {
+      localStorage.setItem(roundResumeStorageKey, String(round));
+    } catch (_) {
+      // Storage may be unavailable in private browsing; navigation still works normally.
+    }
+  }
+
+  function getLastVisitedRound(minimum, maximum) {
+    try {
+      const round = Number(localStorage.getItem(roundResumeStorageKey));
+      return Number.isInteger(round) && round >= minimum && round <= maximum ? round : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  rememberCurrentRound();
+
   function initRoundJumps() {
     document.querySelectorAll("[data-round-jump]").forEach(form => {
       const input = form.querySelector("[data-round-jump-input]");
@@ -239,11 +264,21 @@
       if (!input || !status) return;
 
       form.hidden = false;
+      const minimum = Number(input.min);
+      const maximum = Number(input.max);
+      const lastVisitedRound = getLastVisitedRound(minimum, maximum);
+      if (lastVisitedRound) {
+        const resume = document.createElement("a");
+        resume.className = "br-round-resume";
+        resume.dataset.roundResume = "";
+        resume.href = new URL(`${form.dataset.roundPrefix}rodada-${lastVisitedRound}.html`, document.baseURI).href;
+        resume.setAttribute("aria-label", `Continuar na rodada ${lastVisitedRound}, última rodada visitada`);
+        resume.innerHTML = `<span><small>Última rodada visitada</small><strong>Continuar na rodada ${lastVisitedRound}</strong></span><b aria-hidden="true">→</b>`;
+        form.after(resume);
+      }
       form.addEventListener("submit", event => {
         event.preventDefault();
         const round = Number(input.value);
-        const minimum = Number(input.min);
-        const maximum = Number(input.max);
         if (!Number.isInteger(round) || round < minimum || round > maximum) {
           input.setAttribute("aria-invalid", "true");
           status.textContent = `Escolha uma rodada entre ${minimum} e ${maximum}.`;
