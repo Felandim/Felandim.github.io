@@ -1116,6 +1116,79 @@ def champion_campaign_spotlight(
     }
 
 
+def second_half_surge_spotlight(
+    insights: dict,
+    matches: list[dict],
+    total_rounds: int = 38,
+    minimum_lift: int = 6,
+) -> dict | None:
+    """Destaca a maior evolução de pontos entre primeiro e segundo turnos."""
+    snapshots = insights.get("snapshots", [])
+    first_half = next(
+        (snapshot for snapshot in snapshots if int(snapshot.get("round") or 0) == total_rounds // 2),
+        None,
+    )
+    final = next(
+        (snapshot for snapshot in snapshots if int(snapshot.get("round") or 0) == total_rounds),
+        None,
+    )
+    match_rounds = {int(match.get("round") or 0) for match in matches}
+    if not first_half or not final or total_rounds not in match_rounds:
+        return None
+
+    first_table = {row.get("team"): row for row in first_half.get("table", [])}
+    final_table = final.get("table", [])
+    if len(first_table) != 20 or len(final_table) != 20:
+        return None
+    if any(int(row.get("played") or 0) < total_rounds for row in final_table):
+        return None
+
+    candidates = []
+    for row in final_table:
+        previous = first_table.get(row.get("team"))
+        if not previous:
+            continue
+        first_turn_points = int(previous.get("points") or 0)
+        second_turn_points = int(row.get("points") or 0) - first_turn_points
+        lift = second_turn_points - first_turn_points
+        candidates.append({
+            "team": row["team"],
+            "first_turn_points": first_turn_points,
+            "second_turn_points": second_turn_points,
+            "lift": lift,
+            "position": int(row.get("position") or 99),
+        })
+
+    if not candidates:
+        return None
+    best = max(
+        candidates,
+        key=lambda item: (
+            item["lift"],
+            item["second_turn_points"],
+            -item["position"],
+            item["team"],
+        ),
+    )
+    if best["lift"] < minimum_lift:
+        return None
+
+    return {
+        "kind": "second_half_surge",
+        "label": "ARRANCADA NO RETURNO",
+        "text": (
+            f"{best['team']} • {best['second_turn_points']} pts no returno • "
+            f"+{best['lift']} sobre o 1º turno"
+        ),
+        "caption": (
+            f"Arrancada no returno: {best['team']} somou {best['second_turn_points']} pontos "
+            f"nos últimos 19 jogos, {best['lift']} a mais que no primeiro turno, e terminou "
+            f"em {best['position']}º."
+        ),
+        **best,
+    }
+
+
 def title_match_point_spotlight(
     insights: dict,
     matches: list[dict],
@@ -1216,6 +1289,9 @@ def editorial_spotlight(insights: dict, matches: list[dict], scorer_data: dict |
     season_milestone = season_scoring_milestone_spotlight(insights, matches)
     if season_milestone:
         return season_milestone
+    second_half_surge = second_half_surge_spotlight(insights, matches)
+    if second_half_surge:
+        return second_half_surge
     champion_campaign = champion_campaign_spotlight(insights, matches)
     if champion_campaign:
         return champion_campaign
@@ -1266,8 +1342,12 @@ def build_caption(insights: dict, matches: list[dict], scorer_data: dict | None 
     champion_context = None
     if champion_campaign and spotlight.get("kind") != "champion_campaign":
         champion_context = champion_campaign["caption"]
+    second_half_surge = second_half_surge_spotlight(insights, matches)
+    second_half_context = None
+    if second_half_surge and spotlight.get("kind") != "second_half_surge":
+        second_half_context = second_half_surge["caption"]
     partial = " (parcial)" if latest.get("matches", 10) < 10 else ""
-    lines = [story, f"Brasileirão {insights['season']} — rodada {latest['round']}{partial}.", champion_context, season_context, "", f"Líder: {table[0]['team']} — {table[0]['points']} pts.", f"G4: {', '.join(row['team'] for row in table[:4])}.", f"Z4: {', '.join(row['team'] for row in table[-4:])}.", *_standings_context(table), "", f"Mais números e evolução rodada a rodada: {instagram_daily.SITE_URL}", "", "#Brasileirao #Brasileirao2026 #FutebolBrasileiro #SerieA"]
+    lines = [story, f"Brasileirão {insights['season']} — rodada {latest['round']}{partial}.", champion_context, second_half_context, season_context, "", f"Líder: {table[0]['team']} — {table[0]['points']} pts.", f"G4: {', '.join(row['team'] for row in table[:4])}.", f"Z4: {', '.join(row['team'] for row in table[-4:])}.", *_standings_context(table), "", f"Mais números e evolução rodada a rodada: {instagram_daily.SITE_URL}", "", "#Brasileirao #Brasileirao2026 #FutebolBrasileiro #SerieA"]
     return "\n".join(line for line in lines if line is not None)[:2200]
 
 
@@ -1297,3 +1377,4 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
+

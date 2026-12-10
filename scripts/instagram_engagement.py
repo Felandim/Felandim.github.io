@@ -140,6 +140,12 @@ def engagement_question(spotlight: dict) -> str:
                 f"{wins} vitórias ou saldo {int(goal_difference):+d}?"
             )
         return "Qual número melhor resume a campanha campeã?"
+    if kind == "second_half_surge":
+        team = str(spotlight.get("team", "")).strip()
+        lift = spotlight.get("lift")
+        if team and lift is not None:
+            return f"O que explica os {int(lift)} pontos de evolução do {team} no returno?"
+        return "Qual time mais evoluiu no returno?"
     if kind == "title_match_point":
         team = str(spotlight.get("team", "")).strip()
         return f"O {team} confirma o título na próxima rodada?" if team else "O título sai na próxima rodada?"
@@ -292,3 +298,4 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
+
