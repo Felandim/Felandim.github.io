@@ -1,20 +1,6 @@
 name: Update Serie B 2026 Data
 
 on:
-  pull_request:
-    paths:
-      - 'serie_b_2026/**'
-      - 'tests/test_serie_b_update.py'
-      - '.github/workflows/serie-b-2026-update.yml'
-  push:
-    branches:
-      - main
-    paths:
-      - 'serie_b_2026/**'
-      - 'tests/test_serie_b_update.py'
-      - '.github/workflows/serie-b-2026-update.yml'
-  schedule:
-    - cron: '30 */6 * * *'
   workflow_dispatch:
 
 permissions:
