@@ -1,22 +1,6 @@
 name: Update Libertadores 2026 Data
 
 on:
-  pull_request:
-    paths:
-      - 'libertadores_2026/**'
-      - 'libertadores.js'
-      - 'style.css'
-      - '.github/workflows/libertadores-2026-update.yml'
-  push:
-    branches:
-      - main
-    paths:
-      - 'libertadores_2026/**'
-      - 'libertadores.js'
-      - 'style.css'
-      - '.github/workflows/libertadores-2026-update.yml'
-  schedule:
-    - cron: '30 */6 * * *'
   workflow_dispatch:
 
 permissions:
