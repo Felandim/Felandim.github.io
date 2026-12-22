@@ -30,6 +30,19 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
+      - name: Registrar início da execução diária no Sentry
+        if: github.event_name == 'schedule'
+        continue-on-error: true
+        env:
+          MONITOR: ${{ secrets.SENTRY_INSTAGRAM_CRON_URL }}
+        run: |
+          if [ -n "$MONITOR" ]; then
+            curl --silent --fail --max-time 5 --output /dev/null \
+              --header 'Content-Type: application/json' \
+              --data '{"status":"in_progress","monitor_config":{"schedule":{"type":"crontab","value":"0 13 * * *"},"timezone":"UTC","checkin_margin":60,"max_runtime":20}}' \
+              "$MONITOR"
+          fi
+
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
@@ -153,3 +166,16 @@ jobs:
           echo "::error::Instagram delivery is blocked. Review the sanitized status and update the credential when outcome is credential_failure."
           exit 1
 
+
+      - name: Registrar resultado da execução diária no Sentry
+        if: always() && github.event_name == 'schedule'
+        continue-on-error: true
+        env:
+          MONITOR: ${{ secrets.SENTRY_INSTAGRAM_CRON_URL }}
+          RESULT: ${{ job.status }}
+        run: |
+          if [ -n "$MONITOR" ]; then
+            status=error
+            if [ "$RESULT" = success ]; then status=ok; fi
+            curl --silent --fail --max-time 5 --output /dev/null "${MONITOR}?status=${status}"
+          fi
