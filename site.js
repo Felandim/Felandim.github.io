@@ -128,3 +128,118 @@ filterButtons.forEach((button) => {
   section.innerHTML = `<div class="br-shell"><p class="br-kicker">Cards de jogos</p><h2>Compartilhe os jogos do ${escapeHtml(team)}</h2><p>Gere um card vertical pronto para Instagram com três partidas.</p><div class="br-actions"><a class="br-button br-button-hot" href="../../gerador-card-futebol.html?campeonato=serie-a&time=${encodedTeam}&modo=upcoming">Próximos 3 jogos</a><a class="br-button" href="../../gerador-card-futebol.html?campeonato=serie-a&time=${encodedTeam}&modo=recent">Últimos 3 jogos</a></div></div>`;
   shareSection.before(section);
 })();
+
+// Apenas as chaves públicas de ingestão dos projetos podem entrar neste arquivo.
+(() => {
+  const posthogKey = '';
+  const posthogRegion = 'us';
+  const sentryDsn = '';
+  if (!posthogKey && !sentryDsn) return;
+  if (!analyticsHosts.includes(location.hostname) || location.protocol !== 'https:') return;
+  if (navigator.globalPrivacyControl || navigator.doNotTrack === '1') return;
+
+  const isFootball = (path) => ['/', '/index.html'].includes(path) ||
+    /^\/brasileirao\/(?:(?:times\/|rodadas\/)?[a-z0-9-]+\.html)?$/.test(path);
+  const footer = document.querySelector('.br-footer .br-shell');
+  if (!footer || !isFootball(location.pathname)) return;
+
+  // Preferências separadas, desativadas na primeira visita.
+  function preference(key, label, start) {
+    const input = document.createElement('input');
+    input.type = 'checkbox';
+    const wrapper = document.createElement('label');
+    wrapper.append(input, ' ' + label);
+    const row = document.createElement('p');
+    row.append(wrapper);
+    footer.append(row);
+
+    const read = () => {
+      try { return localStorage.getItem(key); } catch { return null; }
+    };
+    const enabled = () => Boolean(read());
+    let started = false;
+    const sync = () => {
+      input.checked = enabled();
+      if (input.checked && !started) {
+        started = true;
+        start(read);
+      }
+    };
+    input.addEventListener('change', () => {
+      try {
+        if (input.checked) localStorage.setItem(key, crypto.randomUUID());
+        else localStorage.removeItem(key);
+      } catch {
+        input.disabled = true;
+      }
+      sync();
+    });
+    window.addEventListener('storage', sync);
+    sync();
+  }
+
+  if (posthogKey) preference('br.metrics.v1', 'Permitir análise de visitas e cliques pelo PostHog', (read) => {
+    function capture(event, extra = {}) {
+      const id = read();
+      if (!id) return;
+      const properties = {
+        $current_url: location.origin + location.pathname,
+        $pathname: location.pathname,
+        $process_person_profile: false,
+        $geoip_disable: true,
+        ...extra,
+      };
+      fetch('https://' + posthogRegion + '.i.posthog.com/i/v0/e/', {
+        method: 'POST', keepalive: true, credentials: 'omit', referrerPolicy: 'no-referrer',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ api_key: posthogKey, distinct_id: id, event, properties }),
+      }).catch(() => {});
+    }
+    capture('$pageview');
+    document.addEventListener('click', (event) => {
+      const link = event.target.closest?.('a[href]');
+      if (!link) return;
+      let url;
+      try { url = new URL(link.href, location.href); } catch { return; }
+      if (url.origin !== location.origin || !isFootball(url.pathname)) return;
+      capture('navegacao_brasileirao', { destino: url.pathname });
+    });
+  });
+
+  if (sentryDsn) preference('br.errors.v1', 'Permitir diagnóstico de erros pelo Sentry', (read) => {
+    const script = document.createElement('script');
+    script.src = 'https://browser.sentry-cdn.com/11.29.0/bundle.min.js';
+    script.integrity = 'sha384-frLXAvCvwNIL0frtKTpL0aS6sK+t3J613xMrP+e7Az1+QpnjZBuwHwxYmB+lIpfu';
+    script.crossOrigin = 'anonymous';
+    script.referrerPolicy = 'no-referrer';
+    script.onload = () => {
+      if (!window.Sentry) return;
+      window.Sentry.init({
+        dsn: sentryDsn, environment: 'production', sendDefaultPii: false,
+        maxBreadcrumbs: 0, sendClientReports: false,
+        integrations: (defaults) => defaults.filter(({ name }) =>
+          ['GlobalHandlers', 'InboundFilters', 'Dedupe'].includes(name)),
+        beforeSend(event) {
+          if (!read()) return null;
+          // Os textos de exceções e os endereços completos podem conter dados privados.
+          const error = event.exception?.values?.at(-1);
+          const frames = [];
+          for (const frame of error?.stacktrace?.frames || []) {
+            let url;
+            try { url = new URL(frame.filename); } catch { continue; }
+            if (url.origin !== location.origin || !/^\/[a-z0-9_/-]+\.js$/i.test(url.pathname)) continue;
+            frames.push({ filename: url.origin + url.pathname, lineno: frame.lineno, colno: frame.colno });
+          }
+          if (!frames.length) return null;
+          const type = /^(?:Type|Range|Syntax|Reference|URI|Eval)Error$/.test(error.type) ? error.type : 'Error';
+          return {
+            event_id: event.event_id, timestamp: event.timestamp, platform: 'javascript',
+            environment: 'production', level: 'error', tags: { pagina: location.pathname },
+            exception: { values: [{ type, value: type, stacktrace: { frames } }] },
+          };
+        },
+      });
+    };
+    document.head.append(script);
+  });
+})();

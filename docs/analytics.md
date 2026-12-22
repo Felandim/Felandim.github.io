@@ -36,3 +36,13 @@ Esses exemplos não alteram automaticamente os links nas redes sociais. Para dis
 3. Abrir um link UTM de teste e confirmar a origem/campanha, além da página visitada. Não tratar essa visita de validação como crescimento orgânico.
 
 Referências: https://plausible.io/docs/add-website e https://plausible.io/docs/events-api.
+
+## PostHog e Sentry no Brasileirão
+
+Em `site.js`, use somente a chave pública de projeto do PostHog em `posthogKey`, a região correspondente (`us` ou `eu`) e o endereço público de ingestão do Sentry em `sentryDsn`. Campos vazios desabilitam cada integração. Nunca publique chaves pessoais ou tokens de administração.
+
+Em produção, o visitante pode ativar cada opção no rodapé. O PostHog recebe `$pageview` e `navegacao_brasileirao` com o destino interno. O Sentry registra exceções com quadros de scripts próprios após o carregamento da biblioteca. Os dois respeitam os sinais de privacidade do navegador. O Plausible mantém seu comportamento original.
+
+No GitHub Actions, guarde em `SENTRY_INSTAGRAM_CRON_URL` o endereço completo fornecido pelo Sentry para o monitor de Instagram, sem parâmetros de consulta. A primeira execução agendada envia a configuração das 13h no horário universal (10h em São Paulo), com uma hora de tolerância para atrasos e duração máxima de 20 minutos. Uma execução sem publicação prevista conta como sucesso. O monitor não recebe credenciais do Instagram nem conteúdo de publicações. Confira os alertas no painel e pause o monitor em paradas planejadas.
+
+Execute `node --test tests/monitoring.test.cjs` sem rede. Depois da ativação, confirme os eventos reais nos dois painéis, inclusive o primeiro resultado agendado. Uma execução manual não envia sinais ao monitor.
