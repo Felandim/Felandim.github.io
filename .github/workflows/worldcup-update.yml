@@ -1,8 +1,6 @@
 name: Update World Cup 2026 Data
 
 on:
-  schedule:
-    - cron: '0 */4 * * *'
   workflow_dispatch:
 
 permissions:
