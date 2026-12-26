@@ -1,0 +1,15 @@
+/* The fixtures page has venue details instead of the archive's match links. */
+.lib-game { grid-template-columns: 100px 100px minmax(0, 1fr) minmax(160px, .55fr); }
+.lib-game-teams { grid-template-columns: minmax(0, 1fr) 70px minmax(0, 1fr); }
+.lib-game > div:last-child { font-size: .78rem; overflow-wrap: anywhere; }
+.lib-game > div:last-child small { display: block; color: #68756e; }
+.lib-team { overflow-wrap: anywhere; }
+@media (max-width: 980px) {
+  .lib-game { grid-template-columns: 90px 90px minmax(0, 1fr); }
+  .lib-game > div:last-child { grid-column: 3; }
+}
+@media (max-width: 720px) {
+  .lib-game { grid-template-columns: 1fr; }
+  .lib-game > div:last-child { grid-column: auto; }
+  .lib-game-teams { grid-template-columns: minmax(0, 1fr) 64px minmax(0, 1fr); }
+}
