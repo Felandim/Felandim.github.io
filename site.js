@@ -108,7 +108,7 @@ filterButtons.forEach((button) => {
 
 (() => {
   document.querySelectorAll('.br-nav nav').forEach((nav) => {
-    if (nav.querySelector('[data-create-card-link]')) return;
+    if (nav.hasAttribute('data-no-create-card') || nav.querySelector('[data-create-card-link]')) return;
     const link = document.createElement('a');
     link.href = `${location.pathname.includes('/brasileirao/times/') || location.pathname.includes('/brasileirao/rodadas/') ? '../../' : location.pathname.includes('/brasileirao/') ? '../' : ''}gerador-card-futebol.html?campeonato=serie-a`;
     link.textContent = 'Criar card';
