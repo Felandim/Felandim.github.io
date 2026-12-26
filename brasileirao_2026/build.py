@@ -245,6 +245,9 @@ def nav(prefix: str = "../", current: str = "") -> str:
         ("copa-do-brasil", f"{prefix}copa-do-brasil/", "Copa do Brasil"),
         ("portfolio", f"{prefix}projetos.html", "Portfólio"),
     ]
+    if not prefix:  # Keep the 2026 archive reachable and surface the separate new season.
+        links[-2] = ("copa-do-brasil", "copa-do-brasil/", "Copa do Brasil 2026")
+        links.insert(-1, ("copa-do-brasil-2027", "copa-do-brasil-2027/", "Copa do Brasil 2027"))
     items_list = []
     for key, href, label in links:
         current_attribute = ' aria-current="page"' if key == current else ""
@@ -751,7 +754,7 @@ def build_sitemap(insights: dict[str, Any]) -> None:
         ("/brasileirao/comparador-times.html", "0.9"),
         ("/brasileirao/rankings-recordes.html", "0.9"),
         ("/libertadores/", "0.9"),
-        ("/copa-do-brasil/", "0.9"),
+        ("/copa-do-brasil/", "0.9"), ("/copa-do-brasil-2027/", "0.9"),
         ("/gerador-card-futebol.html", "0.8"), ("/projetos.html", "0.6"),
         ("/dados-futebol.html", "0.6"), ("/artigos.html", "0.5"), ("/about.html", "0.5"),
     ]
