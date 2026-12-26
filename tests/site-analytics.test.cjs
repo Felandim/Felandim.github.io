@@ -34,3 +34,40 @@ test('não conta acessos de desenvolvimento nem domínios desconhecidos', () => 
     assert.equal(load(hostname).length, 0);
   }
 });
+
+// Exercise the actual shared script against the rendered fixture page's opt-out.
+function cardLinks(pathname, page) {
+  const navTag = page.match(/<nav\b[^>]*aria-label="Navegação principal"[^>]*>/u)[0];
+  const links = [];
+  const nav = {
+    hasAttribute: (attribute) => navTag.includes(' ' + attribute),
+    querySelector: (selector) => selector === '[data-create-card-link]' &&
+      links.some((link) => Object.hasOwn(link.dataset, 'createCardLink')) ? {} : null,
+    append: (link) => links.push(link),
+  };
+  const document = {
+    querySelectorAll: (selector) => selector === '.br-nav nav' ? [nav] : [],
+    querySelector: () => null,
+    createElement: () => ({ dataset: {} }),
+    head: { append() {} },
+  };
+  runInNewContext(source, { document, location: { hostname: 'localhost', pathname } });
+  return links;
+}
+
+test('não injeta card em calendário estático da Copa do Brasil de 2027', () => {
+  const page = readFileSync(join(__dirname, '..', 'copa-do-brasil-2027', 'index.html'), 'utf8');
+  assert.equal(cardLinks('/copa-do-brasil-2027/', page).length, 0);
+  assert.equal(cardLinks('/copa-do-brasil-2027/index.html', page).length, 0);
+});
+
+test('mantém a criação de card na home e nas páginas do Brasileirão', () => {
+  const home = readFileSync(join(__dirname, '..', 'index.html'), 'utf8');
+  const homeLinks = cardLinks('/', home);
+  assert.equal(homeLinks.length, 1);
+  assert.equal(homeLinks[0].href, 'gerador-card-futebol.html?campeonato=serie-a');
+  const team = readFileSync(join(__dirname, '..', 'brasileirao', 'times', 'palmeiras.html'), 'utf8');
+  const teamLinks = cardLinks('/brasileirao/times/palmeiras.html', team);
+  assert.equal(teamLinks.length, 1);
+  assert.equal(teamLinks[0].href, '../../gerador-card-futebol.html?campeonato=serie-a');
+});
