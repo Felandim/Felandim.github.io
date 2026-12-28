@@ -1,10 +1,10 @@
 # Placares ao vivo no site
 
-A página inicial preserva a classificação oficial e só mostra a caixa com jogos em andamento. Em /brasileirao/ao-vivo.html, o leitor vê mensagens diferentes para ausência de jogos, dados desatualizados e serviço indisponível. O endereço da fonte fica em WORKER_URL, em ao-vivo.js; com valor vazio não há consulta ao serviço.
+A página inicial preserva a classificação oficial e só mostra a caixa com jogos em andamento. Em /brasileirao/ao-vivo.html, o leitor vê mensagens diferentes para ausência de jogos, dados desatualizados e serviço indisponível. O modo fica em LIVE_MODE, em ao-vivo.js; em "preseason" a página dedicada exibe um estado informativo e a caixa da página inicial continua oculta. Não há consulta ao Worker nem à SportAPI nesses dois pontos. O endereço público permanece em WORKER_URL para futura reativação.
 
 ## Ativação e rollback
 
-Verifique a licença do provedor, a cobertura e a resposta real do Worker com o Origin de produção antes de preencher WORKER_URL. A URL é HTTPS, sem credenciais. Confirme o tipo JavaScript do módulo brasileirao-live.mjs, o GET, o CORS e o estado apresentado no site. Para reverter, deixe WORKER_URL vazio.
+Para 2027, confirme as datas e os horários oficiais e configure a coleta e a base local da nova temporada sem alterar os históricos de 2026. Verifique a licença do provedor, a cobertura e a resposta real do Worker com o Origin de produção antes de mudar LIVE_MODE para "live". A URL é HTTPS, sem credenciais. Confirme o tipo JavaScript do módulo brasileirao-live.mjs, o GET, o CORS e o estado apresentado no site. Para reverter, volte LIVE_MODE para "preseason" (ou deixe WORKER_URL vazio para desativar a fonte). Atualize a mensagem estática da página dedicada e as versões de ao-vivo.js na página inicial e na dedicada. O Worker mantém seu limite de validade de 2026; o site não depende de uma resposta dele na pré-temporada.
 
 ## Contrato e salvaguardas
 

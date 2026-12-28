@@ -1,11 +1,18 @@
 import { baselineFromFixtureData, install, stateText } from "./brasileirao-live.mjs?v=f1eebadb81a0";
 
-// Public, normalized Worker. Keep blank to disable requests; never place credentials here.
+// Explicit, fail-closed mode: enable only after the 2027 calendar and baseline are ready.
+const LIVE_MODE = "preseason";
+// Public, normalized Worker. Never place credentials here.
 const WORKER_URL = "https://brasileirao-rodadas-sportapi.landimdb.workers.dev/api/brasileirao/live";
 const root = document.querySelector("[data-ao-vivo]");
 const status = document.getElementById("ao-vivo-empty");
-if (root && !WORKER_URL && status) status.textContent = stateText("disabled");
-if (root && WORKER_URL) {
+if (root && status) {
+  status.textContent = LIVE_MODE === "preseason"
+    ? "Pré-temporada 2027. Início previsto para 27/01; consultas aos placares pausadas enquanto aguardamos os horários oficiais."
+    : stateText(LIVE_MODE === "live" && WORKER_URL ? "loading" : "disabled");
+}
+// During preseason neither the dedicated page nor homepage creates a polling controller.
+if (root && LIVE_MODE === "live" && WORKER_URL) {
   const wrap = document.createElement("div");
   wrap.className = "br-shell br-ao-vivo-panel";
   wrap.dataset.liveEndpoint = WORKER_URL;
