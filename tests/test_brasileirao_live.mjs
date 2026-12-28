@@ -131,3 +131,40 @@ test("existing official results build a season baseline without applying schedul
   assert.equal(baselineFromFixtureData({ matches:schedules.slice(1) }), null);
   assert.equal(baselineFromFixtureData({ matches:[schedules[1],...schedules.slice(1)] }), null);
 });
+
+test("preseason entry point leaves home panel hidden and makes no fetch", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const { createHash } = await import("node:crypto");
+  const source = await readFile(new URL("../ao-vivo.js", import.meta.url), "utf8");
+  const hash = createHash("sha256").update(source).digest("hex").slice(0,12);
+  const localModule = new URL("../brasileirao-live.mjs", import.meta.url).href;
+  const runnable = source.replace(/"\.\/brasileirao-live\.mjs\?v=[a-f0-9]+"/, JSON.stringify(localModule));
+  const home = await readFile(new URL("../index.html", import.meta.url), "utf8");
+  const dedicated = await readFile(new URL("../brasileirao/ao-vivo.html", import.meta.url), "utf8");
+  assert.match(home, /data-live-home hidden/);
+  assert.ok(home.includes("ao-vivo.js?v=" + hash));
+  assert.ok(dedicated.includes("ao-vivo.js?v=" + hash));
+  const savedDocument = globalThis.document;
+  const savedFetch = globalThis.fetch;
+  try {
+    for (const page of ["home", "dedicated"]) {
+      const status = { textContent: "" };
+      const root = {};
+      globalThis.document = {
+        querySelector: () => root,
+        getElementById: () => page === "dedicated" ? status : null,
+        createElement: () => assert.fail("polling controller must not be constructed"),
+      };
+      globalThis.fetch = () => assert.fail("preseason must not fetch");
+      await import("data:text/javascript;base64," + Buffer.from(runnable + "\n// " + page).toString("base64"));
+      if (page === "dedicated") {
+        assert.match(status.textContent, /Pré-temporada 2027/);
+        assert.ok(dedicated.includes(status.textContent));
+      }
+    }
+  } finally {
+    if (savedDocument === undefined) delete globalThis.document;
+    else globalThis.document = savedDocument;
+    globalThis.fetch = savedFetch;
+  }
+});
