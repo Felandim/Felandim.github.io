@@ -8,9 +8,6 @@ on:
       - '.github/workflows/instagram-daily.yml'
       - 'scripts/instagram_*.py'
       - 'tests/test_instagram*.py'
-  schedule:
-    # 10:00 em São Paulo (UTC-3): publica blocos encerrados na véspera, com intervalo máximo de 48h.
-    - cron: '0 13 * * *'
   workflow_dispatch:
 
 concurrency:
