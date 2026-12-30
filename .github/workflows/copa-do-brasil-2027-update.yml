@@ -1,0 +1,43 @@
+name: Update Copa do Brasil 2027 Data
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '45 */6 * * *'
+  push:
+    branches: [main]
+    paths: ['copa_do_brasil_2027/**', '.github/workflows/copa-do-brasil-2027-update.yml', 'libertadores.js', 'style.css']
+  pull_request:
+    paths: ['copa_do_brasil_2027/**', '.github/workflows/copa-do-brasil-2027-update.yml', 'libertadores.js', 'style.css']
+
+permissions:
+  contents: read
+concurrency:
+  group: copa-2027-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  update:
+    if: github.event_name != 'pull_request'
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - run: python3 copa_do_brasil_2027/update.py
+      - if: github.ref == 'refs/heads/main'
+        run: |
+          git add data/copa_do_brasil_2027.json copa-do-brasil-2027/index.html
+          git diff --cached --quiet && exit 0
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m 'Atualiza Copa do Brasil 2027'
+          git pull --rebase origin main
+          git push origin HEAD:main
+  validate:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - run: python3 copa_do_brasil_2027/update.py
